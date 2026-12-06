@@ -497,6 +497,885 @@
       });
     },
 
+    /* ---------- загрузка журнала ---------- */
+    openJournalUpload: function (journal, onDone, defaultGrs) {
+      var isNew = !journal;
+      journal = journal || {};
+
+      var body =
+        (isNew
+          ? '<div class="form-row">' +
+            '<div class="form-group"><label class="form-label">Тип</label>' +
+            '<select class="select" id="juKind">' +
+            '<option value="journal">Журнал ТОиППР</option>' +
+            '<option value="formulary">Формуляр</option>' +
+            '</select></div>' +
+            '<div class="form-group grow"><label class="form-label">Система</label>' +
+            '<select class="select" id="juSystem">' +
+            Journals.SYSTEMS.map(function (s) {
+              return '<option value="' + esc(s) + '">' + esc(s) + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '</div>' +
+            '<div class="form-row">' +
+            '<div class="form-group grow"><label class="form-label">Название</label>' +
+            '<input type="text" class="input" id="juTitle" ' +
+            'placeholder="Например: Журнал ТОиППР — СТГ-1"></div>' +
+            '</div>' +
+            '<div class="form-row">' +
+            '<div class="form-group grow"><label class="form-label">ГРС</label>' +
+            '<select class="select" id="juGrs">' +
+            '<option value="">Все ГРС (общий)</option>' +
+            DB.grs.map(function (g) {
+              return '<option value="' + esc(g) + '"' +
+                (g === defaultGrs ? ' selected' : '') + '>' + esc(g) + '</option>';
+            }).join('') +
+            '</select></div></div>'
+          : '<div class="doc-upload-info">' +
+            'Файл: <strong>' + esc(journal.title) + '</strong><br>' +
+            '<span style="font-size:11.5px;color:var(--grey-500)">' +
+            esc(journal.system) + (journal.grs ? ' · ' + esc(journal.grs) : ' · все ГРС') +
+            '</span></div>') +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">Файл</label>' +
+        '<input type="file" class="input" id="juFile" ' +
+        'accept=".xlsx,.xls,.docx,.doc,.pdf"></div></div>' +
+        '<div id="juPreview" style="margin-top:10px"></div>';
+
+      App.openModal({
+        title: isNew ? 'Добавить журнал' : 'Загрузить файл',
+        body: body,
+        wide: false,
+        footer: '<button class="btn btn-ghost" id="juCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="juSave" disabled>Загрузить</button>',
+        after: function () {
+          var fileInput = document.getElementById('juFile');
+          var saveBtn = document.getElementById('juSave');
+          var preview = document.getElementById('juPreview');
+          var file = null;
+
+          document.getElementById('juCancel').addEventListener('click', App.closeModal);
+
+          fileInput.addEventListener('change', function () {
+            file = fileInput.files[0] || null;
+            if (!file) { saveBtn.disabled = true; preview.innerHTML = ''; return; }
+            if (file.size > 50 * 1024 * 1024) {
+              App.toast('Файл больше 50 МБ', 'error');
+              fileInput.value = ''; file = null; saveBtn.disabled = true;
+              return;
+            }
+            preview.innerHTML = '<div class="tag tag-green">' + esc(file.name) +
+              ' · ' + Math.round(file.size / 1024) + ' КБ</div>';
+            saveBtn.disabled = false;
+          });
+
+          saveBtn.addEventListener('click', function () {
+            if (!file) return App.toast('Выберите файл', 'error');
+
+            var kind, system, title, grs;
+            if (isNew) {
+              kind = document.getElementById('juKind').value;
+              system = document.getElementById('juSystem').value;
+              title = (document.getElementById('juTitle').value || '').trim();
+              grs = document.getElementById('juGrs').value;
+              if (!title) return App.toast('Укажите название', 'error');
+            } else {
+              kind = journal.kind;
+              system = journal.system;
+              title = journal.title;
+              grs = journal.grs;
+            }
+
+            var ext = file.name.split('.').pop().toLowerCase();
+            var safeName = title.replace(/[^\wа-яёА-ЯЁ -]/gi, '').replace(/\s+/g, '_');
+            var path = 'journals/' + (grs ? grs + '/' : '') +
+                       safeName + '.' + ext;
+
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Загрузка…';
+
+            Api.files.upload(path, file).then(function () {
+              var data = {
+                storage_path: path,
+                file_path: path,
+                size_bytes: file.size,
+                mime: file.type || ''
+              };
+              if (isNew) {
+                data.kind = kind;
+                data.system = system;
+                data.title = title;
+                data.grs = grs;
+                data.sort_order = 100;
+                return Api.journals.add(data);
+              }
+              return Api.journals.update(journal.id, data);
+            }).then(function () {
+              App.closeModal();
+              App.toast(isNew ? 'Журнал добавлен' : 'Файл загружен', 'success');
+              Journals.reset();
+              if (typeof onDone === 'function') onDone();
+            }).catch(function (e) {
+              saveBtn.disabled = false;
+              saveBtn.textContent = 'Загрузить';
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+        }
+      });
+    },
+
+    /* ---------- онлайн-редактор журнала ---------- */
+    openJournalEditor: function (journal, onDone) {
+      if (!journal || !journal.storage_path) {
+        return App.toast('У журнала нет файла', 'error');
+      }
+
+      var ext = (journal.storage_path.split('.').pop() || '').toLowerCase();
+
+      if (ext === 'xlsx' || ext === 'xls') {
+        return App.openXlsxEditor(journal, onDone);
+      }
+      if (ext === 'docx') {
+        return App.openDocxEditor(journal, onDone);
+      }
+
+      App.toast('Редактирование доступно для Excel и Word. ' +
+                'Откройте файл по ссылке.', 'error');
+    },
+
+    /* ---------- редактор XLSX ---------- */
+    openXlsxEditor: function (journal, onDone) {
+      App.openModal({
+        title: 'Редактирование: ' + journal.title,
+        body: '<div id="xeBody"><div class="empty">Загрузка файла…</div></div>',
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="xeCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="xeSave" disabled>Сохранить</button>',
+        after: function () {
+          document.getElementById('xeCancel').addEventListener('click', App.closeModal);
+
+          var box = document.getElementById('xeBody');
+          var saveBtn = document.getElementById('xeSave');
+          var wb = null;
+          var currentSheet = 0;
+          var dirty = false;
+
+          Journals.openXlsxEditor(journal).then(function (workbook) {
+            wb = workbook;
+            renderSheet();
+            saveBtn.disabled = false;
+          }).catch(function (e) {
+            box.innerHTML = '<div class="empty">Ошибка: ' + esc(e.message) + '</div>';
+          });
+
+          function renderSheet() {
+            var names = wb.SheetNames;
+            if (!names.length) { box.innerHTML = '<div class="empty">Пустой файл</div>'; return; }
+
+            var sheet = wb.Sheets[names[currentSheet]];
+            var json = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+            var maxRows = Math.max(json.length, 30);
+            var maxCols = 12;
+
+            var tabs = names.map(function (n, i) {
+              return '<button class="bp-tab' + (i === currentSheet ? ' active' : '') +
+                '" data-sheet="' + i + '">' + esc(n) + '</button>';
+            }).join('');
+
+            var html = '<div class="bp-tabs" style="margin-bottom:10px">' + tabs + '</div>';
+            html += '<div class="xe-wrap"><table class="xe-table"><tbody>';
+
+            for (var r = 0; r < maxRows; r++) {
+              html += '<tr><td class="xe-num">' + (r + 1) + '</td>';
+              for (var c = 0; c < maxCols; c++) {
+                var v = (json[r] && json[r][c] != null) ? String(json[r][c]) : '';
+                html += '<td><input class="xe-cell" data-r="' + r + '" data-c="' + c +
+                  '" value="' + esc(v) + '"></td>';
+              }
+              html += '</tr>';
+            }
+            html += '</tbody></table></div>';
+
+            box.innerHTML = html;
+
+            Array.prototype.slice.call(box.querySelectorAll('.bp-tab')).forEach(function (t) {
+              t.addEventListener('click', function () {
+                currentSheet = parseInt(t.getAttribute('data-sheet'), 10);
+                renderSheet();
+              });
+            });
+
+            Array.prototype.slice.call(box.querySelectorAll('.xe-cell')).forEach(function (inp) {
+              inp.addEventListener('input', function () {
+                dirty = true;
+                var rr = parseInt(inp.getAttribute('data-r'), 10);
+                var cc = parseInt(inp.getAttribute('data-c'), 10);
+                var name = wb.SheetNames[currentSheet];
+                var addr = XLSX.utils.encode_cell({ r: rr, c: cc });
+                if (!wb.Sheets[name][addr]) wb.Sheets[name][addr] = { t: 's', v: '' };
+                wb.Sheets[name][addr].v = inp.value;
+                wb.Sheets[name][addr].t = 's';
+              });
+            });
+          }
+
+          saveBtn.addEventListener('click', function () {
+            if (!wb) return;
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Сохранение…';
+
+            var out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+            var blob = new Blob([out], {
+              type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            });
+
+            Api.files.upload(journal.storage_path, blob).then(function () {
+              App.closeModal();
+              App.toast('Файл сохранён', 'success');
+              if (typeof onDone === 'function') onDone();
+            }).catch(function (e) {
+              saveBtn.disabled = false;
+              saveBtn.textContent = 'Сохранить';
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+        }
+      });
+    },
+
+    /* ---------- редактор DOCX ---------- */
+    openDocxEditor: function (journal, onDone) {
+      App.openModal({
+        title: 'Редактирование: ' + journal.title,
+        body: '<div id="deBody"><div class="empty">Загрузка файла…</div></div>',
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="deCancel2">Отмена</button>' +
+                '<button class="btn btn-primary" id="deSave2" disabled>Сохранить</button>',
+        after: function () {
+          document.getElementById('deCancel2').addEventListener('click', App.closeModal);
+
+          var box = document.getElementById('deBody');
+          var saveBtn = document.getElementById('deSave2');
+
+          fetch(Api.files.url(journal.storage_path)).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.arrayBuffer();
+          }).then(function (buf) {
+            if (typeof mammoth === 'undefined') {
+              throw new Error('Библиотека для Word не загружена');
+            }
+            return mammoth.convertToHtml({ arrayBuffer: buf });
+          }).then(function (res) {
+            box.innerHTML =
+              '<div class="docx-warn">Редактируется только текст. ' +
+              'Форматирование, таблицы и изображения сохранятся как в оригинале ' +
+              'только при скачивании.</div>' +
+              '<div class="docx-edit" contenteditable="true" id="deContent">' +
+              res.value + '</div>';
+            saveBtn.disabled = false;
+          }).catch(function (e) {
+            box.innerHTML = '<div class="empty">Ошибка: ' + esc(e.message) + '</div>';
+          });
+
+          saveBtn.addEventListener('click', function () {
+            App.toast('Для Word используйте «Скачать», отредактируйте и загрузите заново — ' +
+                      'так сохранится форматирование', 'error');
+          });
+        }
+      });
+    },
+
+    /* ---------- печать отчёта о ТО ---------- */
+    openReport: function (opts) {
+      var html = Journals.buildReport(opts);
+      App.openModal({
+        title: 'Отчёт о ТО',
+        body: html,
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="repClose">Закрыть</button>' +
+                '<button class="btn btn-primary" id="repPrint">Печать</button>',
+        after: function () {
+          document.getElementById('repClose').addEventListener('click', App.closeModal);
+          document.getElementById('repPrint').addEventListener('click', function () {
+            window.print();
+          });
+        }
+      });
+    },
+
+    /* ---------- печать актов проверки ---------- */
+    openActsReport: function (grs, acts) {
+      var html = '<div class="report">' +
+        '<div class="report-head">' +
+        '<div class="report-org">Березанское ЛПУМГ · ООО «Газпром трансгаз Краснодар»</div>' +
+        '<h1>Акты проверки по ГРС</h1>' +
+        '<div class="report-sub">ГРС: ' + esc(grs) + ' · актов: ' + acts.length + '</div>' +
+        '</div>';
+
+      html += '<table class="report-table"><thead><tr>' +
+        '<th>№</th><th>Система автоматизации</th><th>Файл акта</th><th>Ссылка</th>' +
+        '</tr></thead><tbody>';
+
+      acts.forEach(function (a, i) {
+        var url = 'docs/acts/' + encodeURIComponent(a.system) + '/' +
+                  encodeURIComponent(a.file);
+        html += '<tr>' +
+          '<td>' + (i + 1) + '</td>' +
+          '<td>' + esc(a.system) + '</td>' +
+          '<td>' + esc(a.file) + '</td>' +
+          '<td class="no-print"><a href="' + esc(url) + '" target="_blank">Открыть</a></td>' +
+          '</tr>';
+      });
+
+      html += '</tbody></table>';
+
+      html += '<div class="report-sign">' +
+        '<div class="report-date">Дата составления: ' +
+        new Date().toLocaleDateString('ru-RU') + '</div>' +
+        '</div></div>';
+
+      App.openModal({
+        title: 'Акты проверки — ' + grs,
+        body: html,
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="actsClose">Закрыть</button>' +
+                '<button class="btn btn-primary" id="actsPrint">Печать</button>',
+        after: function () {
+          document.getElementById('actsClose').addEventListener('click', App.closeModal);
+          document.getElementById('actsPrint').addEventListener('click', function () {
+            window.print();
+          });
+        }
+      });
+    },
+
+    /* ---------- проверка ФГИС Аршин ---------- */
+    openFgisCheck: function (device, onDone) {
+      var searchUrl = Api.fgis.searchUrl(device.type, device.serial, device.owner);
+      var certUrl = Api.fgis.certUrl(device.cert);
+
+      var body =
+        '<div class="fgis-intro">' +
+        'Проверка прибора в ФГИС «Аршин».<br>' +
+        '<strong>' + esc(device.name) + '</strong><br>' +
+        'Тип: ' + esc(device.type || '—') +
+        ' · Зав. № ' + esc(device.serial || '—') +
+        (device.owner ? '<br>Владелец: ' + esc(device.owner) : '') +
+        '</div>' +
+
+        '<div class="fgis-steps">' +
+        '<div class="fgis-step">' +
+        '<span class="fgis-num">1</span>' +
+        '<div><div class="fgis-step-title">Откройте поиск в Аршине</div>' +
+        '<div class="fgis-step-desc">Найдите прибор по типу и заводскому номеру</div>' +
+        '<div class="page-actions" style="margin-top:8px">' +
+        '<a class="btn btn-primary btn-sm" href="' + esc(searchUrl) +
+        '" target="_blank" rel="noopener" style="text-decoration:none">Поиск по номеру</a>' +
+        (certUrl
+          ? '<a class="btn btn-ghost btn-sm" href="' + esc(certUrl) +
+            '" target="_blank" rel="noopener" style="text-decoration:none">По свидетельству</a>'
+          : '') +
+        '</div></div></div>' +
+
+        '<div class="fgis-step">' +
+        '<span class="fgis-num">2</span>' +
+        '<div><div class="fgis-step-title">Перенесите данные из Аршина</div>' +
+        '<div class="fgis-step-desc">Скопируйте значения в поля ниже</div></div>' +
+        '</div>' +
+        '</div>' +
+
+        '<div class="fgis-form">' +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">Тип СИ в Аршине</label>' +
+        '<input type="text" class="input" id="fgType" value="' + esc(device.type || '') + '"></div>' +
+        '<div class="form-group"><label class="form-label">Зав. номер</label>' +
+        '<input type="text" class="input" id="fgSerial" value="' + esc(device.serial || '') + '"></div>' +
+        '</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">Владелец СИ</label>' +
+        '<input type="text" class="input" id="fgOwner" value="' + esc(device.owner || '') + '"></div>' +
+        '<div class="form-group"><label class="form-label">Госреестр</label>' +
+        '<input type="text" class="input" id="fgGosreestr" value="' + esc(device.gosreestr || '') + '"></div>' +
+        '</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group"><label class="form-label">Дата поверки</label>' +
+        '<input type="text" class="input" id="fgDate" value="' + esc(device.date || '') + '" placeholder="ДД.ММ.ГГГГ"></div>' +
+        '<div class="form-group"><label class="form-label">Действительна до</label>' +
+        '<input type="text" class="input" id="fgValid" value="' + esc(device.valid || '') + '" placeholder="ДД.ММ.ГГГГ"></div>' +
+        '</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">Номер свидетельства</label>' +
+        '<input type="text" class="input" id="fgCert" value="' + esc(device.cert || '') + '"></div>' +
+        '</div>' +
+        '</div>' +
+
+        '<div id="fgisResult" style="margin-top:12px"></div>';
+
+      App.openModal({
+        title: 'Проверка в ФГИС Аршин',
+        body: body,
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="fgCancel">Отмена</button>' +
+                '<button class="btn btn-accent" id="fgMismatch">Только отметить</button>' +
+                '<button class="btn btn-primary" id="fgApply">Заполнить данные</button>',
+        after: function () {
+          document.getElementById('fgCancel').addEventListener('click', App.closeModal);
+
+          function val(id) {
+            var el = document.getElementById(id);
+            return el ? String(el.value || '').trim() : '';
+          }
+
+          // сравнение с текущими данными
+          function compare() {
+            var box = document.getElementById('fgisResult');
+            var diffs = [];
+
+            if (val('fgType') && val('fgType') !== String(device.type || '').trim()) {
+              diffs.push('Тип: было «' + (device.type || '—') + '», станет «' + val('fgType') + '»');
+            }
+            if (val('fgSerial') && val('fgSerial') !== String(device.serial || '').trim()) {
+              diffs.push('Зав. №: было «' + (device.serial || '—') + '», станет «' + val('fgSerial') + '»');
+            }
+            if (val('fgGosreestr') && val('fgGosreestr') !== String(device.gosreestr || '').trim()) {
+              diffs.push('Госреестр: было «' + (device.gosreestr || '—') + '», станет «' + val('fgGosreestr') + '»');
+            }
+            if (val('fgValid') && val('fgValid') !== String(device.valid || '').trim()) {
+              diffs.push('Действительна до: было «' + (device.valid || '—') + '», станет «' + val('fgValid') + '»');
+            }
+
+            if (!diffs.length) {
+              box.innerHTML = '<div class="tag tag-green">Данные совпадают с базой</div>';
+            } else {
+              box.innerHTML = '<div class="tag tag-orange">Есть расхождения (' +
+                diffs.length + ')</div><ul class="fgis-diffs">' +
+                diffs.map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') +
+                '</ul>';
+            }
+          }
+
+          ['fgType', 'fgSerial', 'fgOwner', 'fgGosreestr', 'fgDate', 'fgValid', 'fgCert']
+            .forEach(function (id) {
+              var el = document.getElementById(id);
+              if (el) el.addEventListener('input', compare);
+            });
+
+          compare();
+
+          document.getElementById('fgMismatch').addEventListener('click', function () {
+            Api.fgis.save({
+              device_id: device.id,
+              status: 'mismatch',
+              message: 'Проверено вручную, данные не совпали'
+            }).then(function () {
+              App.closeModal();
+              App.toast('Отмечено как «есть расхождения»', 'success');
+              if (typeof onDone === 'function') onDone();
+            }).catch(function (e) {
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+
+          document.getElementById('fgApply').addEventListener('click', function () {
+            var btn = document.getElementById('fgApply');
+            btn.disabled = true;
+            btn.textContent = 'Сохранение…';
+
+            var patch = {
+              type: val('fgType'),
+              serial: val('fgSerial'),
+              owner: val('fgOwner'),
+              gosreestr: val('fgGosreestr'),
+              date: val('fgDate'),
+              valid: val('fgValid'),
+              cert: val('fgCert'),
+              match: 'совпадает'
+            };
+
+            Api.devices.update(device.id, patch).then(function () {
+              return Api.fgis.save({
+                device_id: device.id,
+                status: 'ok',
+                found_type: patch.type,
+                found_serial: patch.serial,
+                found_owner: patch.owner,
+                found_date: patch.date,
+                found_valid: patch.valid,
+                found_cert: patch.cert,
+                found_gosreestr: patch.gosreestr,
+                message: 'Заполнено из ФГИС'
+              });
+            }).then(function () {
+              App.closeModal();
+              App.toast('Данные обновлены из ФГИС', 'success');
+              if (typeof onDone === 'function') onDone();
+            }).catch(function (e) {
+              btn.disabled = false;
+              btn.textContent = 'Заполнить данные';
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+        }
+      });
+    },
+
+    /* ---------- массовая проверка ФГИС ---------- */
+    openFgisBatch: function (getRows, onDone) {
+      var rows = typeof getRows === 'function' ? getRows() : (getRows || []);
+      if (!rows.length) return App.toast('Приборов для проверки нет', 'error');
+
+      var body =
+        '<div class="fgis-intro">' +
+        'Пакетная проверка <strong>' + rows.length + '</strong> приборов.<br>' +
+        'Сервис откроет Аршин по каждому прибору. Отмечайте результат в таблице — ' +
+        'данные сохранятся в базе.' +
+        '</div>' +
+        '<div class="table-wrap" style="max-height:420px;overflow-y:auto">' +
+        '<table class="data"><thead><tr>' +
+        '<th class="num">№</th><th>Наименование</th><th>Зав. №</th><th>Тип</th>' +
+        '<th>Аршин</th><th>Результат</th>' +
+        '</tr></thead><tbody>';
+
+      rows.slice(0, 100).forEach(function (d, i) {
+        var url = Api.fgis.searchUrl(d.type, d.serial, d.owner);
+        body += '<tr data-id="' + esc(d.id) + '">' +
+          '<td class="num">' + (i + 1) + '</td>' +
+          '<td>' + esc(d.name) + '</td>' +
+          '<td class="mono">' + esc(d.serial) + '</td>' +
+          '<td>' + esc(d.type) + '</td>' +
+          '<td><a href="' + esc(url) + '" target="_blank" rel="noopener">Открыть</a></td>' +
+          '<td><select class="select fgis-status" data-id="' + esc(d.id) + '">' +
+          '<option value="">—</option>' +
+          '<option value="ok">совпадает</option>' +
+          '<option value="mismatch">расхождения</option>' +
+          '<option value="notfound">не найден</option>' +
+          '</select></td>' +
+          '</tr>';
+      });
+
+      body += '</tbody></table></div>';
+      if (rows.length > 100) {
+        body += '<div class="empty">Показаны первые 100 из ' + rows.length +
+          '. Сузьте фильтр, чтобы проверить остальные.</div>';
+      }
+
+      App.openModal({
+        title: 'Проверка ФГИС Аршин — ' + rows.length + ' приборов',
+        body: body,
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="fbCancel">Закрыть</button>' +
+                '<button class="btn btn-primary" id="fbSave">Сохранить отметки</button>',
+        after: function () {
+          document.getElementById('fbCancel').addEventListener('click', App.closeModal);
+
+          document.getElementById('fbSave').addEventListener('click', function () {
+            var selects = Array.prototype.slice.call(
+              document.querySelectorAll('.fgis-status')
+            ).filter(function (s) { return s.value; });
+
+            if (!selects.length) return App.toast('Отметьте результаты', 'error');
+
+            var btn = document.getElementById('fbSave');
+            btn.disabled = true;
+            btn.textContent = 'Сохранение…';
+
+            Promise.all(selects.map(function (s) {
+              return Api.fgis.save({
+                device_id: s.getAttribute('data-id'),
+                status: s.value,
+                message: 'Пакетная проверка'
+              }).catch(function () { return null; });
+            })).then(function () {
+              App.closeModal();
+              App.toast('Отмечено приборов: ' + selects.length, 'success');
+              if (typeof onDone === 'function') onDone();
+            }).catch(function (e) {
+              btn.disabled = false;
+              btn.textContent = 'Сохранить отметки';
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+        }
+      });
+    },
+
+    /* ---------- импорт файлов ФГИС ---------- */
+    openFgisImport: function (onDone) {
+      var body =
+        '<div class="fgis-intro">' +
+        'ФГИС «Аршин» публикует файлы поверок. Слепок весит 12 ГБ — ' +
+        'качайте только <strong>изменения</strong> (около 500 КБ).<br><br>' +
+        'Скачайте файл на сайте ФГИС и загрузите его здесь. ' +
+        'Система оставит только поверки ваших приборов и запомнит имя файла, ' +
+        'чтобы не обрабатывать его повторно.' +
+        '</div>' +
+
+        '<div class="fgis-steps">' +
+        '<div class="fgis-step">' +
+        '<span class="fgis-num">1</span>' +
+        '<div><div class="fgis-step-title">Скачайте файл изменений</div>' +
+        '<div class="fgis-step-desc">Откроется страница экспорта ФГИС. ' +
+        'Нажмите на ссылку в колонке «Изменения»</div>' +
+        '<div class="page-actions" style="margin-top:8px">' +
+        '<a class="btn btn-primary btn-sm" href="' + FgisLocal.exporterUrl() +
+        '" target="_blank" rel="noopener" style="text-decoration:none">' +
+        'Открыть экспорт ФГИС</a></div></div></div>' +
+
+        '<div class="fgis-step">' +
+        '<span class="fgis-num">2</span>' +
+        '<div><div class="fgis-step-title">Загрузите файл сюда</div>' +
+        '<div class="fgis-step-desc">Поддерживаются .csv.zip и .csv</div>' +
+        '<div style="margin-top:8px">' +
+        '<input type="file" class="input" id="fiFile" accept=".zip,.csv"></div>' +
+        '</div></div>' +
+        '</div>' +
+
+        '<div id="fiProgress" style="margin-top:12px"></div>' +
+        '<div id="fiResult" style="margin-top:12px"></div>' +
+
+        '<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--grey-100)">' +
+        '<div class="card-title" style="font-size:13px;margin-bottom:10px">' +
+        'Уже обработанные файлы</div>' +
+        '<div id="fiFiles"><div class="empty">Загрузка…</div></div>' +
+        '</div>';
+
+      App.openModal({
+        title: 'Импорт поверок из ФГИС',
+        body: body,
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="fiClose">Закрыть</button>' +
+                '<button class="btn btn-primary" id="fiLoad" disabled>Обработать файл</button>',
+        after: function () {
+          var input = document.getElementById('fiFile');
+          var loadBtn = document.getElementById('fiLoad');
+          var prog = document.getElementById('fiProgress');
+          var result = document.getElementById('fiResult');
+          var file = null;
+          var known = [];
+
+          document.getElementById('fiClose').addEventListener('click', App.closeModal);
+
+          function showProg(text) {
+            if (!prog) return;
+            prog.innerHTML = text
+              ? '<div class="doc-progress-text">' + esc(text) + '</div>'
+              : '';
+          }
+
+          /* список уже обработанных */
+          function renderFiles() {
+            var box = document.getElementById('fiFiles');
+            if (!box) return;
+
+            if (!known.length) {
+              box.innerHTML = '<div class="empty">Файлы ещё не загружались</div>';
+              return;
+            }
+
+            var rows = known.map(function (f, i) {
+              var when = f.imported_at
+                ? new Date(f.imported_at).toLocaleString('ru-RU') : '—';
+              return '<tr>' +
+                '<td class="num">' + (i + 1) + '</td>' +
+                '<td class="mono" style="font-size:11px">' + esc(f.filename) + '</td>' +
+                '<td>' + (f.kind === 'snapshot' ? 'слепок' : 'изменения') + '</td>' +
+                '<td class="num">' + (f.records_count || 0) + '</td>' +
+                '<td>' + esc(when) + '</td>' +
+                '<td><button class="btn btn-xs btn-ghost fi-del" data-name="' +
+                esc(f.filename) + '">Удалить</button></td>' +
+                '</tr>';
+            }).join('');
+
+            box.innerHTML = '<div class="table-wrap" style="max-height:220px;overflow-y:auto">' +
+              '<table class="data"><thead><tr>' +
+              '<th class="num">№</th><th>Файл</th><th>Тип</th>' +
+              '<th class="num">Найдено</th><th>Загружен</th><th></th>' +
+              '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+
+            Array.prototype.slice.call(box.querySelectorAll('.fi-del')).forEach(function (b) {
+              b.addEventListener('click', function () {
+                var name = b.getAttribute('data-name');
+                if (!confirm('Удалить запись о файле и найденные из него поверки?\n\n' +
+                             name + '\n\nСам файл на компьютере не затрагивается.')) return;
+                b.disabled = true;
+                b.textContent = '…';
+                Api.fgis.removeFile(name).then(function () {
+                  App.toast('Файл убран из индекса', 'success');
+                  return FgisLocal.listFiles();
+                }).then(function (rows) {
+                  known = rows;
+                  renderFiles();
+                }).catch(function (e) {
+                  b.disabled = false;
+                  b.textContent = 'Удалить';
+                  App.toast('Ошибка: ' + e.message, 'error');
+                });
+              });
+            });
+          }
+
+          FgisLocal.listFiles().then(function (rows) {
+            known = rows || [];
+            renderFiles();
+          });
+
+          input.addEventListener('change', function () {
+            file = input.files[0] || null;
+            if (!file) { loadBtn.disabled = true; return; }
+
+            if (file.size > 200 * 1024 * 1024) {
+              App.toast('Файл больше 200 МБ — выберите файл изменений, а не слепок', 'error');
+              input.value = '';
+              file = null;
+              loadBtn.disabled = true;
+              return;
+            }
+
+            var dup = FgisLocal.isProcessed(file.name, known);
+            result.innerHTML = dup
+              ? '<div class="tag tag-orange">Этот файл уже обработан</div>'
+              : '<div class="tag tag-green">' + esc(file.name) + ' · ' +
+                Math.round(file.size / 1024) + ' КБ</div>';
+            loadBtn.disabled = false;
+          });
+
+          loadBtn.addEventListener('click', function () {
+            if (!file) return;
+
+            loadBtn.disabled = true;
+            loadBtn.textContent = 'Обработка…';
+            result.innerHTML = '';
+
+            FgisLocal.importFile(file, DB.poverka, showProg).then(function (res) {
+              if (!res.matches.length) {
+                showProg('');
+                result.innerHTML = '<div class="tag tag-orange">' +
+                  'Совпадений с приборами базы не найдено</div>' +
+                  '<div style="font-size:12px;color:var(--grey-500);margin-top:8px">' +
+                  'Проверено строк: ' + res.totalRows + '. ' +
+                  'Заводские номера в файле не совпали ни с одним прибором.</div>';
+                loadBtn.disabled = false;
+                loadBtn.textContent = 'Обработать файл';
+                return;
+              }
+
+              showProg('Сохраняю ' + res.matches.length + ' записей…');
+
+              return FgisLocal.saveResult(res).then(function (saved) {
+                showProg('');
+                result.innerHTML =
+                  '<div class="tag tag-green">Готово</div>' +
+                  '<ul class="fgis-diffs">' +
+                  '<li>Строк в файле: ' + res.totalRows + '</li>' +
+                  '<li>Найдено поверок наших приборов: <strong>' +
+                  res.matches.length + '</strong></li>' +
+                  '<li>Сохранено записей: ' + saved.saved + '</li>' +
+                  '</ul>';
+
+                loadBtn.disabled = false;
+                loadBtn.textContent = 'Обработать файл';
+                input.value = '';
+                file = null;
+
+                return FgisLocal.listFiles().then(function (rows) {
+                  known = rows;
+                  renderFiles();
+                });
+              });
+            }).catch(function (e) {
+              showProg('');
+              loadBtn.disabled = false;
+              loadBtn.textContent = 'Обработать файл';
+              result.innerHTML = '<div class="tag tag-red">Ошибка</div>' +
+                '<div style="font-size:12px;color:var(--red);margin-top:6px">' +
+                esc(e.message) + '</div>';
+            });
+          });
+        }
+      });
+    },
+
+    /* ---------- поверки прибора из индекса ---------- */
+    openDeviceFgisHistory: function (device, onDone) {
+      Api.fgis.recordsOfDevice(device.id).then(function (rows) {
+        var body = '<div class="fgis-intro">' +
+          '<strong>' + esc(device.name) + '</strong><br>' +
+          'Тип: ' + esc(device.type || '—') +
+          ' · Зав. № ' + esc(device.serial || '—') + '</div>';
+
+        if (!rows.length) {
+          body += '<div class="empty">В индексе нет поверок этого прибора.<br><br>' +
+            'Загрузите файл изменений ФГИС на вкладке Поверка → «Импорт из ФГИС».</div>';
+        } else {
+          body += '<div class="table-wrap"><table class="data"><thead><tr>' +
+            '<th class="num">№</th><th>Дата поверки</th><th>Действительна до</th>' +
+            '<th>Свидетельство</th><th>Поверитель</th><th>Файл</th>' +
+            '</tr></thead><tbody>';
+
+          rows.forEach(function (r, i) {
+            body += '<tr>' +
+              '<td class="num">' + (i + 1) + '</td>' +
+              '<td>' + esc(r.date) + '</td>' +
+              '<td>' + esc(r.valid) + '</td>' +
+              '<td class="mono" style="font-size:11px">' + esc(r.cert) + '</td>' +
+              '<td>' + esc(r.verifier) + '</td>' +
+              '<td style="font-size:10.5px;color:var(--grey-500)">' +
+              esc(r.source_file) + '</td>' +
+              '</tr>';
+          });
+
+          body += '</tbody></table></div>';
+
+          var last = FgisLocal.latest(rows);
+          if (last) {
+            body += '<div class="page-actions" style="margin-top:14px">' +
+              '<button class="btn btn-primary btn-sm" id="fhApply">' +
+              'Применить последнюю (' + esc(last.valid) + ')</button></div>';
+          }
+        }
+
+        App.openModal({
+          title: 'Поверки из ФГИС',
+          body: body,
+          wide: true,
+          footer: '<button class="btn btn-ghost" id="fhClose">Закрыть</button>',
+          after: function () {
+            document.getElementById('fhClose').addEventListener('click', App.closeModal);
+
+            var apply = document.getElementById('fhApply');
+            if (apply) {
+              apply.addEventListener('click', function () {
+                var last = FgisLocal.latest(rows);
+                if (!last) return;
+                apply.disabled = true;
+                apply.textContent = 'Сохранение…';
+
+                Api.devices.update(device.id, {
+                  date: last.date,
+                  valid: last.valid,
+                  cert: last.cert,
+                  verifier: last.verifier,
+                  gosreestr: last.registry || device.gosreestr,
+                  match: 'совпадает'
+                }).then(function () {
+                  App.closeModal();
+                  App.toast('Данные поверки обновлены', 'success');
+                  if (typeof onDone === 'function') onDone();
+                }).catch(function (e) {
+                  apply.disabled = false;
+                  apply.textContent = 'Применить последнюю';
+                  App.toast('Ошибка: ' + e.message, 'error');
+                });
+              });
+            }
+          }
+        });
+      }).catch(function (e) {
+        App.toast('Ошибка: ' + e.message, 'error');
+      });
+    },
+
     /* ---------- бэкап сайта ---------- */
     openBackupModal: function () {
       var parts = DocSync.backup.PARTS;

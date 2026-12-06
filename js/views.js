@@ -520,12 +520,27 @@
      ЖУРНАЛ ТО — с фильтром ГРС
      ============================================================ */
   V.tojournal = function () {
-    var html = pageHead('Журнал технического обслуживания', 'Все записи о проведённых ТО');
+    var actions = '<button class="btn btn-primary" id="journalPrintReport">' +
+      'Напечатать отчёт о ТО</button>';
+    if (Auth.isAdmin()) {
+      actions += '<button class="btn btn-ghost" id="journalPrintActs">Акты проверки</button>';
+    }
+
+    var html = pageHead('Журнал технического обслуживания',
+      'Все записи о проведённых ТО', actions);
 
     html += '<div class="card"><div class="card-body">' +
       '<div class="form-row">' +
       '<div class="form-group grow"><label class="form-label">Показывать</label>' +
       '<select class="select" id="journalGrs">' + grsOptions('', 'Все ГРС') + '</select></div>' +
+      '<div class="form-group grow"><label class="form-label">Система</label>' +
+      '<select class="select" id="journalSystem"><option value="">Все системы</option>' +
+      '<option value="СТГ-1">СТГ-1</option>' +
+      '<option value="СТМ-10">СТМ-10</option>' +
+      '<option value="ОГС ПГП">ОГС ПГП</option>' +
+      '<option value="Пожарная сигнализация">Пожарная сигнализация</option>' +
+      '<option value="ИТСО">ИТСО</option>' +
+      '</select></div>' +
       '<div class="form-group"><label class="form-label">&nbsp;</label>' +
       '<button class="btn btn-ghost" id="journalExport">Экспорт CSV</button></div>' +
       '</div></div></div>';
@@ -539,10 +554,19 @@
     var exp = document.getElementById('journalExport');
     var cache = [];
 
-    function draw() {
+    var selSys = document.getElementById('journalSystem');
+
+    function currentRows() {
       var g = sel.value;
+      var s = selSys ? selSys.value : '';
       var arr = cache;
       if (g) arr = arr.filter(function (r) { return r.grs === g; });
+      if (s) arr = arr.filter(function (r) { return r.system === s; });
+      return arr;
+    }
+
+    function draw() {
+      var arr = currentRows();
 
       var box = document.getElementById('journalTable');
       if (!arr.length) { box.innerHTML = emptyState('Записей нет'); return; }
@@ -575,11 +599,39 @@
     }
 
     sel.addEventListener('change', draw);
+    if (selSys) selSys.addEventListener('change', draw);
+
+    // печать отчёта о ТО
+    var repBtn = document.getElementById('journalPrintReport');
+    if (repBtn) {
+      repBtn.addEventListener('click', function () {
+        var arr = currentRows();
+        if (!arr.length) return App.toast('Записей нет', 'error');
+        var s = selSys ? selSys.value : '';
+        App.openReport({
+          title: 'Отчёт о техническом обслуживании',
+          grs: sel.value,
+          system: s,
+          records: arr
+        });
+      });
+    }
+
+    // печать актов проверки
+    var actsBtn = document.getElementById('journalPrintActs');
+    if (actsBtn) {
+      actsBtn.addEventListener('click', function () {
+        var g = sel.value;
+        var acts = g ? (DB.actsByGrs[g] || []) : [];
+        if (!acts.length) {
+          return App.toast(g ? 'Для этой ГРС актов нет' : 'Выберите ГРС', 'error');
+        }
+        App.openActsReport(g, acts);
+      });
+    }
 
     exp.addEventListener('click', function () {
-      var g = sel.value;
-      var arr = cache;
-      if (g) arr = arr.filter(function (r) { return r.grs === g; });
+      var arr = currentRows();
       if (!arr.length) return App.toast('Нет данных', 'error');
 
       var csv = 'Дата;ГРС;Система;Кто провёл;Оператор;Примечание\n' +
@@ -780,6 +832,24 @@
       h += '</tbody></table></div></div></div>';
     }
 
+    /* ---------- журналы и формуляры ---------- */
+    h += '<div class="card" id="journalsCard">' +
+      '<div class="card-head">' +
+      '<div class="card-title">Журналы и формуляры</div>' +
+      '<span class="tag tag-green">ТО и ППР</span></div>' +
+      '<div class="card-body">' +
+      '<p style="font-size:12px;color:var(--grey-500);line-height:1.6;margin-bottom:14px">' +
+      'Учётные документы по системам: журналы ТОиППР и формуляры приборов. ' +
+      'Файлы можно открыть, отредактировать прямо здесь, заменить или удалить.' +
+      '</p>' +
+      (Auth.isAdmin()
+        ? '<div class="page-actions" style="margin-bottom:14px">' +
+          '<button class="btn btn-primary btn-sm" id="jrAddBtn">Добавить журнал</button>' +
+          '</div>'
+        : '') +
+      '<div id="journalsTable"><div class="empty">Загрузка…</div></div>' +
+      '</div></div>';
+
     /* ---------- Word / Excel — только администратор ---------- */
     if (Auth.isAdmin()) {
       h += adminEditSection(g);
@@ -792,6 +862,22 @@
 
     bindAdminEditLinks(box);
     if (Auth.isAdmin()) bindDocActions(box, g);
+
+    // журналы и формуляры
+    Journals.load().then(function () {
+      var jbox = document.getElementById('journalsTable');
+      if (!jbox) return;
+      jbox.innerHTML = Journals.table(g, Auth.isAdmin());
+      Journals.bind(jbox, g, function () {
+        Journals.load(true).then(function () {
+          var b2 = document.getElementById('journalsTable');
+          if (b2) {
+            b2.innerHTML = Journals.table(g, Auth.isAdmin());
+            Journals.bind(b2, g, arguments.callee);
+          }
+        });
+      });
+    });
   }
 
   /* раздел редактирования Word/Excel — только админ */
@@ -1439,7 +1525,9 @@
   V.poverka = function () {
     var actions = '';
     if (Auth.isAdmin()) {
-      actions = '<button class="btn btn-primary" id="povAdd">Добавить прибор</button>';
+      actions = '<button class="btn btn-accent" id="povFgisImport">Данные ФГИС</button>' +
+        '<button class="btn btn-ghost" id="povFgisAll">Проверить в ФГИС</button>' +
+        '<button class="btn btn-primary" id="povAdd">Добавить прибор</button>';
     }
     var html = pageHead('Поверка приборов',
       'Реестр средств измерений — ' + DB.poverka.length + ' приборов', actions);
@@ -1470,6 +1558,22 @@
     var selM = document.getElementById('povMatch');
     var inp = document.getElementById('povSearch');
 
+    function currentRows() {
+      var g = selG.value;
+      var m = selM.value;
+      var q = inp.value.trim().toLowerCase();
+      var arr = DB.poverka;
+      if (g) arr = arr.filter(function (p) { return p._grs === g; });
+      if (m) arr = arr.filter(function (p) { return String(p.match || '').trim() === m; });
+      if (q) {
+        arr = arr.filter(function (p) {
+          return (p.name + ' ' + p.serial + ' ' + p.type + ' ' + p.gosreestr)
+            .toLowerCase().indexOf(q) !== -1;
+        });
+      }
+      return arr;
+    }
+
     function draw() {
       var g = selG.value;
       var m = selM.value;
@@ -1497,6 +1601,8 @@
         var isAdmin = Auth.isAdmin();
         var actCell = isAdmin
           ? '<td class="pov-actions">' +
+            '<button class="btn btn-xs btn-accent pov-fgis" data-id="' + esc(id) + '" ' +
+            'title="Проверить в ФГИС Аршин">ФГИС</button> ' +
             '<button class="btn btn-xs btn-ghost pov-edit" data-id="' + esc(id) + '">Изм.</button> ' +
             '<button class="btn btn-xs btn-ghost pov-del" data-id="' + esc(id) + '">Удал.</button>' +
             '</td>'
@@ -1539,6 +1645,19 @@
       });
 
       // кнопки редактирования и удаления
+      Array.prototype.slice.call(box.querySelectorAll('.pov-fgis')).forEach(function (b) {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var id = b.getAttribute('data-id');
+          var dev = DataLoader.findDevice(id);
+          if (dev) {
+            App.openFgisCheck(dev, function () {
+              App.reloadDevices().then(draw);
+            });
+          }
+        });
+      });
+
       Array.prototype.slice.call(box.querySelectorAll('.pov-edit')).forEach(function (b) {
         b.addEventListener('click', function (e) {
           e.stopPropagation();
@@ -1570,6 +1689,26 @@
             b.textContent = 'Удал.';
             App.toast('Ошибка: ' + err.message, 'error');
           });
+        });
+      });
+    }
+
+    // импорт файлов ФГИС
+    var fgisImport = document.getElementById('povFgisImport');
+    if (fgisImport) {
+      fgisImport.addEventListener('click', function () {
+        App.openFgisImport(function () {
+          App.reloadDevices().then(draw);
+        });
+      });
+    }
+
+    // массовая проверка ФГИС
+    var fgisAll = document.getElementById('povFgisAll');
+    if (fgisAll) {
+      fgisAll.addEventListener('click', function () {
+        App.openFgisBatch(currentRows, function () {
+          App.reloadDevices().then(draw);
         });
       });
     }

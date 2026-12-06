@@ -456,6 +456,205 @@
   };
 
   /* ============================================================
+     ЖУРНАЛЫ И ФОРМУЛЯРЫ
+     ============================================================ */
+  var Journals = {
+    list: function () {
+      if (!configured()) return Promise.resolve([]);
+      return api('/rest/v1/journals?select=*&order=sort_order.asc,title.asc')
+        .then(function (rows) { return rows || []; })
+        .catch(function () { return []; });
+    },
+
+    add: function (j) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      var row = {
+        kind: j.kind || 'journal',
+        system: j.system || '',
+        grs: j.grs || '',
+        title: j.title || '',
+        file_path: j.file_path || '',
+        storage_path: j.storage_path || '',
+        size_bytes: j.size_bytes || 0,
+        mime: j.mime || '',
+        notes: j.notes || '',
+        sort_order: j.sort_order || 100,
+        updated_at: new Date().toISOString()
+      };
+      return api('/rest/v1/journals', {
+        method: 'POST',
+        body: JSON.stringify(row)
+      }).then(function (rows) { return rows && rows[0] ? rows[0] : row; });
+    },
+
+    update: function (id, patch) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      patch.updated_at = new Date().toISOString();
+      return api('/rest/v1/journals?id=eq.' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: JSON.stringify(patch)
+      }).then(function (rows) { return rows && rows[0] ? rows[0] : patch; });
+    },
+
+    remove: function (id) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      return api('/rest/v1/journals?id=eq.' + encodeURIComponent(id), {
+        method: 'DELETE'
+      }).then(function () { return true; });
+    }
+  };
+
+  /* ============================================================
+     ПРОВЕРКИ ФГИС АРШИН
+     ============================================================ */
+  var Fgis = {
+    list: function () {
+      if (!configured()) return Promise.resolve([]);
+      return api('/rest/v1/fgis_checks?select=*')
+        .then(function (rows) { return rows || []; })
+        .catch(function () { return []; });
+    },
+
+    save: function (check) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      var row = {
+        device_id: check.device_id,
+        status: check.status || 'unknown',
+        found_type: check.found_type || '',
+        found_serial: check.found_serial || '',
+        found_owner: check.found_owner || '',
+        found_date: check.found_date || '',
+        found_valid: check.found_valid || '',
+        found_cert: check.found_cert || '',
+        found_gosreestr: check.found_gosreestr || '',
+        message: check.message || '',
+        checked_at: new Date().toISOString()
+      };
+      return api('/rest/v1/fgis_checks?on_conflict=device_id', {
+        method: 'POST',
+        prefer: 'return=representation,resolution=merge-duplicates',
+        body: JSON.stringify(row)
+      }).then(function (rows) { return rows && rows[0] ? rows[0] : row; });
+    },
+
+    remove: function (deviceId) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      return api('/rest/v1/fgis_checks?device_id=eq.' + encodeURIComponent(deviceId), {
+        method: 'DELETE'
+      }).then(function () { return true; });
+    },
+
+    /* ссылка на поиск в ФГИС по типу и номеру */
+    searchUrl: function (type, serial, owner) {
+      var q = [];
+      if (serial) q.push(encodeURIComponent(serial));
+      if (type) q.push(encodeURIComponent(type));
+      // публичный поиск по результатам поверки
+      return 'https://fgis.gost.ru/fundmetrology/cm/results?q=' +
+             encodeURIComponent([serial, type].filter(Boolean).join(' '));
+    },
+
+    /* прямая ссылка на карточку по свидетельству */
+    certUrl: function (cert) {
+      if (!cert) return '';
+      var m = /([0-9]{6,})/.exec(String(cert));
+      if (!m) return '';
+      return 'https://fgis.gost.ru/fundmetrology/cm/results/1-' + m[1];
+    },
+
+    /* ---------- локальный индекс ---------- */
+
+    /* скачанные файлы */
+    listFiles: function () {
+      if (!configured()) return Promise.resolve([]);
+      return api('/rest/v1/fgis_files?select=*&order=imported_at.desc')
+        .then(function (rows) { return rows || []; })
+        .catch(function () { return []; });
+    },
+
+    saveFile: function (f) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      return api('/rest/v1/fgis_files?on_conflict=filename', {
+        method: 'POST',
+        prefer: 'return=representation,resolution=merge-duplicates',
+        body: JSON.stringify({
+          filename: f.filename,
+          kind: f.kind || 'delta',
+          records_count: f.records_count || 0,
+          total_rows: f.total_rows || 0,
+          imported_by: f.imported_by || ''
+        })
+      }).then(function (rows) { return rows && rows[0] ? rows[0] : f; });
+    },
+
+    removeFile: function (filename) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      return Promise.all([
+        api('/rest/v1/fgis_files?filename=eq.' + encodeURIComponent(filename), {
+          method: 'DELETE'
+        }),
+        api('/rest/v1/fgis_records?source_file=eq.' + encodeURIComponent(filename), {
+          method: 'DELETE'
+        })
+      ]).then(function () { return true; });
+    },
+
+    /* найденные поверки */
+    listRecords: function () {
+      if (!configured()) return Promise.resolve([]);
+      return api('/rest/v1/fgis_records?select=*&order=date.desc')
+        .then(function (rows) { return rows || []; })
+        .catch(function () { return []; });
+    },
+
+    recordsOfDevice: function (deviceId) {
+      if (!configured()) return Promise.resolve([]);
+      return api('/rest/v1/fgis_records?device_id=eq.' +
+                 encodeURIComponent(deviceId) + '&order=date.desc')
+        .then(function (rows) { return rows || []; })
+        .catch(function () { return []; });
+    },
+
+    /* пакетное сохранение найденных записей */
+    saveRecords: function (rows, sourceFile) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      if (!rows || !rows.length) return Promise.resolve(0);
+
+      var chunk = 200;
+      var parts = [];
+      for (var i = 0; i < rows.length; i += chunk) {
+        parts.push(rows.slice(i, i + chunk));
+      }
+
+      var done = 0;
+      return parts.reduce(function (chain, part) {
+        return chain.then(function () {
+          var payload = part.map(function (r) {
+            return {
+              device_id: r.device_id || '',
+              serial: r.serial || '',
+              type: r.type || '',
+              registry: r.registry || '',
+              verifier: r.verifier || '',
+              date: r.date || '',
+              valid: r.valid || '',
+              cert: r.cert || '',
+              vri_id: r.vri_id || '',
+              source_file: sourceFile || '',
+              updated_at: new Date().toISOString()
+            };
+          });
+          return api('/rest/v1/fgis_records', {
+            method: 'POST',
+            prefer: 'return=minimal',
+            body: JSON.stringify(payload)
+          }).then(function () { done += part.length; });
+        });
+      }, Promise.resolve()).then(function () { return done; });
+    }
+  };
+
+  /* ============================================================
      ПРОВЕРКА ПОДКЛЮЧЕНИЯ
      ============================================================ */
   function test() {
@@ -477,6 +676,8 @@
     bindings: Bindings,
     devices: Devices,
     files: DocFiles,
+    journals: Journals,
+    fgis: Fgis,
     photoUrl: photoUrl
   };
 
