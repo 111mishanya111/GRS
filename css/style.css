@@ -585,10 +585,9 @@ table.data a:hover { text-decoration: underline; }
   justify-content: center;
   z-index: 200;
   padding: 20px;
-  animation: fadeIn .18s ease;
+  /* без анимации opacity: если она не проиграется,
+     окно останется невидимым и печать даст пустой лист */
 }
-
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 .modal-box {
   background: var(--white);
@@ -599,14 +598,15 @@ table.data a:hover { text-decoration: underline; }
   max-height: 88vh;
   display: flex;
   flex-direction: column;
+  /* только трансформация — она не влияет на видимость */
   animation: modalIn .22s ease;
 }
 
 .modal-box.wide { max-width: 900px; }
 
 @keyframes modalIn {
-  from { opacity: 0; transform: scale(.96) translateY(10px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
+  from { transform: scale(.96) translateY(10px); }
+  to   { transform: scale(1) translateY(0); }
 }
 
 .modal-head {
@@ -852,6 +852,15 @@ table.data a:hover { text-decoration: underline; }
     background: none !important;
     padding: 0 !important;
     display: block !important;
+    /* анимация fadeIn начинается с opacity:0 — при печати окно исчезает */
+    animation: none !important;
+    opacity: 1 !important;
+    inset: auto !important;
+  }
+
+  .modal:not(.hidden) * {
+    animation: none !important;
+    opacity: 1 !important;
   }
 
   /* при открытом окне печатаем только его содержимое */
