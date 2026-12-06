@@ -1020,79 +1020,290 @@
       });
     },
 
-    /* ---------- массовая проверка ФГИС ---------- */
+    /* ---------- автоматическая проверка ФГИС ---------- */
+    /* Проверяет выбранные приборы по локальному индексу поверок:
+       сравнивает с базой и обновляет расхождения. Без открытия браузера. */
     openFgisBatch: function (getRows, onDone) {
-      var rows = typeof getRows === 'function' ? getRows() : (getRows || []);
-      if (!rows.length) return App.toast('Приборов для проверки нет', 'error');
+      var all = typeof getRows === 'function' ? getRows() : (getRows || []);
+      if (!all.length) return App.toast('Приборов для проверки нет', 'error');
 
       var body =
         '<div class="fgis-intro">' +
-        'Пакетная проверка <strong>' + rows.length + '</strong> приборов.<br>' +
-        'Сервис откроет Аршин по каждому прибору. Отмечайте результат в таблице — ' +
-        'данные сохранятся в базе.' +
+        'Проверка <strong>' + all.length + '</strong> приборов по индексу поверок ФГИС.<br>' +
+        'Отметьте нужные приборы и нажмите «Проверить». ' +
+        'Система сверит данные с загруженными файлами и обновит расхождения.' +
         '</div>' +
-        '<div class="table-wrap" style="max-height:420px;overflow-y:auto">' +
-        '<table class="data"><thead><tr>' +
-        '<th class="num">№</th><th>Наименование</th><th>Зав. №</th><th>Тип</th>' +
-        '<th>Аршин</th><th>Результат</th>' +
-        '</tr></thead><tbody>';
 
-      rows.slice(0, 100).forEach(function (d, i) {
-        var url = Api.fgis.searchUrl(d.type, d.serial, d.owner);
-        body += '<tr data-id="' + esc(d.id) + '">' +
-          '<td class="num">' + (i + 1) + '</td>' +
-          '<td>' + esc(d.name) + '</td>' +
-          '<td class="mono">' + esc(d.serial) + '</td>' +
-          '<td>' + esc(d.type) + '</td>' +
-          '<td><a href="' + esc(url) + '" target="_blank" rel="noopener">Открыть</a></td>' +
-          '<td><select class="select fgis-status" data-id="' + esc(d.id) + '">' +
-          '<option value="">—</option>' +
-          '<option value="ok">совпадает</option>' +
-          '<option value="mismatch">расхождения</option>' +
-          '<option value="notfound">не найден</option>' +
-          '</select></td>' +
-          '</tr>';
-      });
+        '<div class="fg-toolbar">' +
+        '<input type="text" class="input" id="fbSearch" placeholder="Поиск: наименование, зав. №, тип…">' +
+        '<label class="fg-check"><input type="checkbox" id="fbApply" checked>' +
+        ' обновлять данные</label>' +
+        '<button class="btn btn-ghost btn-sm" id="fbAll">Выбрать все</button>' +
+        '<button class="btn btn-ghost btn-sm" id="fbNone">Снять все</button>' +
+        '<span id="fbCount" class="fg-count"></span>' +
+        '</div>' +
 
-      body += '</tbody></table></div>';
-      if (rows.length > 100) {
-        body += '<div class="empty">Показаны первые 100 из ' + rows.length +
-          '. Сузьте фильтр, чтобы проверить остальные.</div>';
-      }
+        '<div class="table-wrap" id="fbWrap" style="max-height:400px;overflow-y:auto">' +
+        '<div class="empty">Загрузка индекса…</div>' +
+        '</div>' +
+
+        '<div id="fbProgress" style="margin-top:12px"></div>' +
+        '<div id="fbResult" style="margin-top:10px"></div>';
 
       App.openModal({
-        title: 'Проверка ФГИС Аршин — ' + rows.length + ' приборов',
+        title: 'Проверка ФГИС Аршин — ' + all.length + ' приборов',
         body: body,
         wide: true,
         footer: '<button class="btn btn-ghost" id="fbCancel">Закрыть</button>' +
-                '<button class="btn btn-primary" id="fbSave">Сохранить отметки</button>',
+                '<button class="btn btn-primary" id="fbRun">Проверить</button>',
         after: function () {
           document.getElementById('fbCancel').addEventListener('click', App.closeModal);
 
-          document.getElementById('fbSave').addEventListener('click', function () {
-            var selects = Array.prototype.slice.call(
-              document.querySelectorAll('.fgis-status')
-            ).filter(function (s) { return s.value; });
+          var wrap = document.getElementById('fbWrap');
+          var search = document.getElementById('fbSearch');
+          var countEl = document.getElementById('fbCount');
+          var prog = document.getElementById('fbProgress');
+          var result = document.getElementById('fbResult');
+          var runBtn = document.getElementById('fbRun');
 
-            if (!selects.length) return App.toast('Отметьте результаты', 'error');
+          var index = {};     // device_id -> массив записей
+          var selected = {};  // device_id -> true
+          var query = '';
 
-            var btn = document.getElementById('fbSave');
-            btn.disabled = true;
-            btn.textContent = 'Сохранение…';
+          /* --- загрузка индекса --- */
+          Api.fgis.listRecords().then(function (rows) {
+            (rows || []).forEach(function (r) {
+              if (!index[r.device_id]) index[r.device_id] = [];
+              index[r.device_id].push(r);
+            });
+            render();
+          }).catch(function () {
+            index = {};
+            render();
+          });
 
-            Promise.all(selects.map(function (s) {
-              return Api.fgis.save({
-                device_id: s.getAttribute('data-id'),
-                status: s.value,
-                message: 'Пакетная проверка'
-              }).catch(function () { return null; });
-            })).then(function () {
-              App.closeModal();
-              App.toast('Отмечено приборов: ' + selects.length, 'success');
+          /* --- отрисовка --- */
+          function render() {
+            var list = all.filter(function (d) {
+              if (!query) return true;
+              var hay = (d.name + ' ' + d.serial + ' ' + d.type + ' ' + d.gosreestr)
+                .toLowerCase();
+              return hay.indexOf(query) !== -1;
+            });
+
+            if (!list.length) {
+              wrap.innerHTML = '<div class="empty">Ничего не найдено</div>';
+              updateCount();
+              return;
+            }
+
+            var html = '<table class="data"><thead><tr>' +
+              '<th class="chk"><input type="checkbox" id="fbHead"></th>' +
+              '<th class="num">№</th><th>Наименование</th><th>Зав. №</th><th>Тип</th>' +
+              '<th>Действительна до</th><th>В индексе</th>' +
+              '</tr></thead><tbody>';
+
+            list.forEach(function (d, i) {
+              var recs = index[d.id] || [];
+              var last = FgisLocal.latest(recs);
+              var mark;
+
+              if (!recs.length) {
+                mark = '<span class="tag tag-grey">нет данных</span>';
+              } else {
+                var cur = String(d.valid || '').trim();
+                var newV = String(last.valid || '').trim();
+                if (cur && newV && cur !== newV) {
+                  mark = '<span class="tag tag-orange">' + esc(newV) + '</span>';
+                } else {
+                  mark = '<span class="tag tag-green">' + esc(newV || 'есть') + '</span>';
+                }
+              }
+
+              html += '<tr data-id="' + esc(d.id) + '">' +
+                '<td class="chk"><input type="checkbox" class="fb-chk" data-id="' +
+                esc(d.id) + '"' + (selected[d.id] ? ' checked' : '') + '></td>' +
+                '<td class="num">' + (i + 1) + '</td>' +
+                '<td>' + esc(d.name) + '</td>' +
+                '<td class="mono">' + esc(d.serial) + '</td>' +
+                '<td>' + esc(d.type) + '</td>' +
+                '<td>' + esc(d.valid || '—') + '</td>' +
+                '<td>' + mark + '</td>' +
+                '</tr>';
+            });
+
+            html += '</tbody></table>';
+            wrap.innerHTML = html;
+
+            Array.prototype.slice.call(wrap.querySelectorAll('.fb-chk')).forEach(function (c) {
+              c.addEventListener('change', function () {
+                var id = c.getAttribute('data-id');
+                if (c.checked) selected[id] = true;
+                else delete selected[id];
+                updateCount();
+              });
+            });
+
+            var head = document.getElementById('fbHead');
+            if (head) {
+              head.addEventListener('change', function () {
+                Array.prototype.slice.call(wrap.querySelectorAll('.fb-chk')).forEach(function (c) {
+                  c.checked = head.checked;
+                  var id = c.getAttribute('data-id');
+                  if (head.checked) selected[id] = true;
+                  else delete selected[id];
+                });
+                updateCount();
+              });
+            }
+
+            updateCount();
+          }
+
+          function updateCount() {
+            var n = Object.keys(selected).length;
+            if (countEl) countEl.textContent = n ? 'выбрано: ' + n : 'ничего не выбрано';
+          }
+
+          function showProg(text) {
+            if (!prog) return;
+            prog.innerHTML = text
+              ? '<div class="doc-progress-text">' + esc(text) + '</div>'
+              : '';
+          }
+
+          /* --- поиск --- */
+          search.addEventListener('input', function () {
+            query = search.value.trim().toLowerCase();
+            render();
+          });
+
+          document.getElementById('fbAll').addEventListener('click', function () {
+            all.forEach(function (d) { selected[d.id] = true; });
+            render();
+          });
+
+          document.getElementById('fbNone').addEventListener('click', function () {
+            selected = {};
+            render();
+          });
+
+          /* --- запуск проверки --- */
+          runBtn.addEventListener('click', function () {
+            var ids = Object.keys(selected);
+            if (!ids.length) return App.toast('Отметьте приборы', 'error');
+
+            var applyData = document.getElementById('fbApply').checked;
+
+            runBtn.disabled = true;
+            runBtn.textContent = 'Проверяю…';
+            result.innerHTML = '';
+
+            var stats = { checked: 0, updated: 0, same: 0, notfound: 0, errors: 0 };
+            var done = 0;
+
+            var chain = Promise.resolve();
+
+            ids.forEach(function (id) {
+              chain = chain.then(function () {
+                var dev = all.filter(function (d) { return d.id === id; })[0];
+                if (!dev) { done++; return; }
+
+                var recs = index[id] || [];
+                var last = FgisLocal.latest(recs);
+
+                done++;
+                showProg('Проверяю ' + done + ' из ' + ids.length + ': ' + dev.name);
+
+                if (!last) {
+                  stats.notfound++;
+                  return Api.fgis.save({
+                    device_id: id,
+                    status: 'notfound',
+                    message: 'Нет в загруженных файлах ФГИС'
+                  }).catch(function () {});
+                }
+
+                stats.checked++;
+
+                var patch = {};
+                var changed = false;
+
+                function cmp(field, value) {
+                  var cur = String(dev[field] || '').trim();
+                  var nv = String(value || '').trim();
+                  if (nv && nv !== cur) {
+                    patch[field] = nv;
+                    changed = true;
+                  }
+                }
+
+                cmp('date', last.date);
+                cmp('valid', last.valid);
+                cmp('cert', last.cert);
+                cmp('verifier', last.verifier);
+                cmp('gosreestr', last.registry);
+
+                var status = changed ? 'mismatch' : 'ok';
+
+                var work = Promise.resolve();
+
+                if (changed && applyData) {
+                  patch.match = 'совпадает';
+                  work = Api.devices.update(id, patch).then(function () {
+                    stats.updated++;
+                  }).catch(function () { stats.errors++; });
+                } else if (changed) {
+                  stats.updated++;
+                } else {
+                  stats.same++;
+                }
+
+                return work.then(function () {
+                  return Api.fgis.save({
+                    device_id: id,
+                    status: status,
+                    found_type: last.type || '',
+                    found_serial: last.serial || '',
+                    found_owner: last.owner || '',
+                    found_date: last.date || '',
+                    found_valid: last.valid || '',
+                    found_cert: last.cert || '',
+                    found_gosreestr: last.registry || '',
+                    message: changed
+                      ? (applyData ? 'Обновлено из индекса ФГИС' : 'Есть расхождения')
+                      : 'Совпадает'
+                  }).catch(function () {});
+                });
+              });
+            });
+
+            chain.then(function () {
+              showProg('');
+              runBtn.disabled = false;
+              runBtn.textContent = 'Проверить';
+
+              result.innerHTML =
+                '<div class="tag tag-green">Проверка завершена</div>' +
+                '<ul class="fgis-diffs">' +
+                '<li>Проверено приборов: <strong>' + ids.length + '</strong></li>' +
+                '<li>Найдено в индексе ФГИС: ' + stats.checked + '</li>' +
+                (applyData
+                  ? '<li>Обновлено записей: <strong>' + stats.updated + '</strong></li>'
+                  : '<li>С расхождениями: <strong>' + stats.updated + '</strong></li>') +
+                '<li>Совпадает: ' + stats.same + '</li>' +
+                '<li>Нет данных: ' + stats.notfound + '</li>' +
+                (stats.errors ? '<li>Ошибок: ' + stats.errors + '</li>' : '') +
+                '</ul>';
+
+              App.toast('Проверено: ' + ids.length + ' · обновлено: ' + stats.updated,
+                        'success');
+
               if (typeof onDone === 'function') onDone();
             }).catch(function (e) {
-              btn.disabled = false;
-              btn.textContent = 'Сохранить отметки';
+              showProg('');
+              runBtn.disabled = false;
+              runBtn.textContent = 'Проверить';
               App.toast('Ошибка: ' + e.message, 'error');
             });
           });
@@ -1100,23 +1311,22 @@
       });
     },
 
-    /* ---------- импорт файлов ФГИС ---------- */
+    /* ---------- импорт файлов ФГИС (несколько сразу) ---------- */
     openFgisImport: function (onDone) {
       var body =
         '<div class="fgis-intro">' +
         'ФГИС «Аршин» публикует файлы поверок. Слепок весит 12 ГБ — ' +
         'качайте только <strong>изменения</strong> (около 500 КБ).<br><br>' +
-        'Скачайте файл на сайте ФГИС и загрузите его здесь. ' +
-        'Система оставит только поверки ваших приборов и запомнит имя файла, ' +
-        'чтобы не обрабатывать его повторно.' +
+        'Можно выбрать <strong>несколько файлов сразу</strong> — они обработаются ' +
+        'по очереди автоматически.' +
         '</div>' +
 
         '<div class="fgis-steps">' +
         '<div class="fgis-step">' +
         '<span class="fgis-num">1</span>' +
-        '<div><div class="fgis-step-title">Скачайте файл изменений</div>' +
+        '<div><div class="fgis-step-title">Скачайте файлы изменений</div>' +
         '<div class="fgis-step-desc">Откроется страница экспорта ФГИС. ' +
-        'Нажмите на ссылку в колонке «Изменения»</div>' +
+        'Скачайте все нужные файлы из колонки «Изменения»</div>' +
         '<div class="page-actions" style="margin-top:8px">' +
         '<a class="btn btn-primary btn-sm" href="' + FgisLocal.exporterUrl() +
         '" target="_blank" rel="noopener" style="text-decoration:none">' +
@@ -1124,13 +1334,15 @@
 
         '<div class="fgis-step">' +
         '<span class="fgis-num">2</span>' +
-        '<div><div class="fgis-step-title">Загрузите файл сюда</div>' +
-        '<div class="fgis-step-desc">Поддерживаются .csv.zip и .csv</div>' +
+        '<div><div class="fgis-step-title">Выберите файлы</div>' +
+        '<div class="fgis-step-desc">Можно выделить несколько сразу: ' +
+        'Ctrl+клик или Shift+клик</div>' +
         '<div style="margin-top:8px">' +
-        '<input type="file" class="input" id="fiFile" accept=".zip,.csv"></div>' +
-        '</div></div>' +
+        '<input type="file" class="input" id="fiFile" accept=".zip,.csv" multiple>' +
+        '</div></div></div>' +
         '</div>' +
 
+        '<div id="fiQueue" style="margin-top:12px"></div>' +
         '<div id="fiProgress" style="margin-top:12px"></div>' +
         '<div id="fiResult" style="margin-top:12px"></div>' +
 
@@ -1145,13 +1357,15 @@
         body: body,
         wide: true,
         footer: '<button class="btn btn-ghost" id="fiClose">Закрыть</button>' +
-                '<button class="btn btn-primary" id="fiLoad" disabled>Обработать файл</button>',
+                '<button class="btn btn-primary" id="fiLoad" disabled>' +
+                'Обработать файлы</button>',
         after: function () {
           var input = document.getElementById('fiFile');
           var loadBtn = document.getElementById('fiLoad');
+          var queueBox = document.getElementById('fiQueue');
           var prog = document.getElementById('fiProgress');
           var result = document.getElementById('fiResult');
-          var file = null;
+          var files = [];
           var known = [];
 
           document.getElementById('fiClose').addEventListener('click', App.closeModal);
@@ -1163,7 +1377,55 @@
               : '';
           }
 
-          /* список уже обработанных */
+          /* --- очередь выбранных файлов --- */
+          function renderQueue() {
+            if (!files.length) {
+              queueBox.innerHTML = '';
+              loadBtn.disabled = true;
+              loadBtn.textContent = 'Обработать файлы';
+              return;
+            }
+
+            var dupCount = 0;
+            var rows = files.map(function (f, i) {
+              var dup = FgisLocal.isProcessed(f.name, known);
+              if (dup) dupCount++;
+              var big = f.size > 200 * 1024 * 1024;
+              var state = dup
+                ? '<span class="tag tag-orange">уже обработан</span>'
+                : (big
+                    ? '<span class="tag tag-red">слишком большой</span>'
+                    : '<span class="tag tag-green">к обработке</span>');
+              return '<tr>' +
+                '<td class="num">' + (i + 1) + '</td>' +
+                '<td class="mono" style="font-size:11px">' + esc(f.name) + '</td>' +
+                '<td class="num">' + Math.round(f.size / 1024) + ' КБ</td>' +
+                '<td>' + state + '</td>' +
+                '</tr>';
+            }).join('');
+
+            var usable = files.filter(function (f) {
+              return !FgisLocal.isProcessed(f.name, known) &&
+                     f.size <= 200 * 1024 * 1024;
+            }).length;
+
+            queueBox.innerHTML =
+              '<div class="card-title" style="font-size:13px;margin-bottom:8px">' +
+              'Выбрано файлов: ' + files.length +
+              (usable !== files.length ? ' · к обработке: ' + usable : '') +
+              '</div>' +
+              '<div class="table-wrap" style="max-height:200px;overflow-y:auto">' +
+              '<table class="data"><thead><tr>' +
+              '<th class="num">№</th><th>Файл</th><th class="num">Размер</th><th>Статус</th>' +
+              '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+
+            loadBtn.disabled = usable === 0;
+            loadBtn.textContent = usable > 1
+              ? 'Обработать ' + usable + ' файлов'
+              : 'Обработать файл';
+          }
+
+          /* --- список уже обработанных --- */
           function renderFiles() {
             var box = document.getElementById('fiFiles');
             if (!box) return;
@@ -1187,7 +1449,7 @@
                 '</tr>';
             }).join('');
 
-            box.innerHTML = '<div class="table-wrap" style="max-height:220px;overflow-y:auto">' +
+            box.innerHTML = '<div class="table-wrap" style="max-height:200px;overflow-y:auto">' +
               '<table class="data"><thead><tr>' +
               '<th class="num">№</th><th>Файл</th><th>Тип</th>' +
               '<th class="num">Найдено</th><th>Загружен</th><th></th>' +
@@ -1206,6 +1468,7 @@
                 }).then(function (rows) {
                   known = rows;
                   renderFiles();
+                  renderQueue();
                 }).catch(function (e) {
                   b.disabled = false;
                   b.textContent = 'Удалить';
@@ -1218,78 +1481,127 @@
           FgisLocal.listFiles().then(function (rows) {
             known = rows || [];
             renderFiles();
+            renderQueue();
           });
 
           input.addEventListener('change', function () {
-            file = input.files[0] || null;
-            if (!file) { loadBtn.disabled = true; return; }
-
-            if (file.size > 200 * 1024 * 1024) {
-              App.toast('Файл больше 200 МБ — выберите файл изменений, а не слепок', 'error');
-              input.value = '';
-              file = null;
-              loadBtn.disabled = true;
-              return;
-            }
-
-            var dup = FgisLocal.isProcessed(file.name, known);
-            result.innerHTML = dup
-              ? '<div class="tag tag-orange">Этот файл уже обработан</div>'
-              : '<div class="tag tag-green">' + esc(file.name) + ' · ' +
-                Math.round(file.size / 1024) + ' КБ</div>';
-            loadBtn.disabled = false;
+            files = Array.prototype.slice.call(input.files || []);
+            result.innerHTML = '';
+            renderQueue();
           });
 
+          /* --- обработка всех файлов по очереди --- */
           loadBtn.addEventListener('click', function () {
-            if (!file) return;
+            var usable = files.filter(function (f) {
+              return !FgisLocal.isProcessed(f.name, known) &&
+                     f.size <= 200 * 1024 * 1024;
+            });
+            if (!usable.length) return App.toast('Нет файлов для обработки', 'error');
 
             loadBtn.disabled = true;
             loadBtn.textContent = 'Обработка…';
             result.innerHTML = '';
 
-            FgisLocal.importFile(file, DB.poverka, showProg).then(function (res) {
-              if (!res.matches.length) {
-                showProg('');
-                result.innerHTML = '<div class="tag tag-orange">' +
-                  'Совпадений с приборами базы не найдено</div>' +
-                  '<div style="font-size:12px;color:var(--grey-500);margin-top:8px">' +
-                  'Проверено строк: ' + res.totalRows + '. ' +
-                  'Заводские номера в файле не совпали ни с одним прибором.</div>';
-                loadBtn.disabled = false;
-                loadBtn.textContent = 'Обработать файл';
-                return;
-              }
+            var summary = [];
+            var totalFound = 0;
 
-              showProg('Сохраняю ' + res.matches.length + ' записей…');
+            var chain = Promise.resolve();
 
-              return FgisLocal.saveResult(res).then(function (saved) {
-                showProg('');
-                result.innerHTML =
-                  '<div class="tag tag-green">Готово</div>' +
-                  '<ul class="fgis-diffs">' +
-                  '<li>Строк в файле: ' + res.totalRows + '</li>' +
-                  '<li>Найдено поверок наших приборов: <strong>' +
-                  res.matches.length + '</strong></li>' +
-                  '<li>Сохранено записей: ' + saved.saved + '</li>' +
-                  '</ul>';
+            usable.forEach(function (file, idx) {
+              chain = chain.then(function () {
+                var label = (idx + 1) + ' из ' + usable.length + ': ' + file.name;
 
-                loadBtn.disabled = false;
-                loadBtn.textContent = 'Обработать файл';
-                input.value = '';
-                file = null;
-
-                return FgisLocal.listFiles().then(function (rows) {
-                  known = rows;
-                  renderFiles();
+                return FgisLocal.importFile(file, DB.poverka, function (msg) {
+                  showProg(label + ' — ' + msg);
+                }).then(function (res) {
+                  if (!res.matches.length) {
+                    summary.push({
+                      name: file.name,
+                      rows: res.totalRows,
+                      found: 0,
+                      saved: 0,
+                      ok: true
+                    });
+                    return null;
+                  }
+                  showProg(label + ' — сохраняю ' + res.matches.length + ' записей…');
+                  return FgisLocal.saveResult(res).then(function (saved) {
+                    totalFound += res.matches.length;
+                    summary.push({
+                      name: file.name,
+                      rows: res.totalRows,
+                      found: res.matches.length,
+                      saved: saved.saved,
+                      ok: true
+                    });
+                  });
+                }).catch(function (e) {
+                  summary.push({
+                    name: file.name,
+                    rows: 0,
+                    found: 0,
+                    saved: 0,
+                    ok: false,
+                    error: e.message
+                  });
                 });
+              });
+            });
+
+            chain.then(function () {
+              showProg('');
+              loadBtn.disabled = false;
+              loadBtn.textContent = 'Обработать файлы';
+              input.value = '';
+              files = [];
+
+              var okCount = summary.filter(function (s) { return s.ok; }).length;
+              var errCount = summary.length - okCount;
+
+              var rowsHtml = summary.map(function (s, i) {
+                return '<tr>' +
+                  '<td class="num">' + (i + 1) + '</td>' +
+                  '<td class="mono" style="font-size:11px">' + esc(s.name) + '</td>' +
+                  '<td class="num">' + (s.rows || 0) + '</td>' +
+                  '<td class="num">' + (s.found || 0) + '</td>' +
+                  '<td class="num">' + (s.saved || 0) + '</td>' +
+                  '<td>' + (s.ok
+                    ? '<span class="tag tag-green">готово</span>'
+                    : '<span class="tag tag-red">ошибка</span>') + '</td>' +
+                  '</tr>';
+              }).join('');
+
+              result.innerHTML =
+                '<div class="tag ' + (errCount ? 'tag-orange' : 'tag-green') + '">' +
+                'Обработано файлов: ' + okCount +
+                (errCount ? ' · с ошибками: ' + errCount : '') +
+                ' · найдено поверок: ' + totalFound + '</div>' +
+                '<div class="table-wrap" style="max-height:220px;overflow-y:auto;margin-top:10px">' +
+                '<table class="data"><thead><tr>' +
+                '<th class="num">№</th><th>Файл</th><th class="num">Строк</th>' +
+                '<th class="num">Найдено</th><th class="num">Сохранено</th><th></th>' +
+                '</tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' +
+                (errCount
+                  ? '<div style="font-size:11.5px;color:var(--red);margin-top:8px">' +
+                    summary.filter(function (s) { return !s.ok; })
+                      .map(function (s) { return esc(s.name + ': ' + s.error); })
+                      .join('<br>') + '</div>'
+                  : '');
+
+              App.toast('Файлов обработано: ' + okCount + ' · поверок: ' + totalFound,
+                        'success');
+
+              return FgisLocal.listFiles().then(function (rows) {
+                known = rows;
+                renderFiles();
+                renderQueue();
+                if (typeof onDone === 'function') onDone();
               });
             }).catch(function (e) {
               showProg('');
               loadBtn.disabled = false;
-              loadBtn.textContent = 'Обработать файл';
-              result.innerHTML = '<div class="tag tag-red">Ошибка</div>' +
-                '<div style="font-size:12px;color:var(--red);margin-top:6px">' +
-                esc(e.message) + '</div>';
+              loadBtn.textContent = 'Обработать файлы';
+              App.toast('Ошибка: ' + e.message, 'error');
             });
           });
         }

@@ -355,7 +355,13 @@
 
     update: function (id, patch) {
       if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
-      var row = toDeviceRow(Object.assign({ id: id }, patch));
+      /* PATCH отправляет ТОЛЬКО переданные поля —
+         иначе незаполненные затрут существующие данные */
+      var row = { updated_at: new Date().toISOString(), edited: true };
+      Object.keys(patch || {}).forEach(function (k) {
+        if (k === 'id' || k === 'deleted' || k === 'edited') return;
+        row[k] = patch[k] == null ? '' : String(patch[k]);
+      });
       return api('/rest/v1/devices?id=eq.' + encodeURIComponent(id), {
         method: 'PATCH',
         body: JSON.stringify(row)
