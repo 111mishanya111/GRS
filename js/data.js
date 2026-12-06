@@ -1,0 +1,193 @@
+/* ============================================================
+   Данные — загрузка data.json и индексы для быстрого поиска
+   ============================================================ */
+(function (global) {
+  'use strict';
+
+  var DB = {
+    raw: null,
+    grs: [],
+    systems: {},
+    poverka: [],
+    spravochnik: [],
+    to: [],
+    zamechania: [],
+    svyazi: [],
+    akty: [],
+    instructions: { grs: [], items: [] },
+    instrFiles: {},
+    tkFiles: [],
+    meta: {},
+
+    // индексы
+    byId: {},           // стабильный id -> прибор (для QR)
+    bySerial: {},       // зав. номер -> прибор (первый найденный)
+    byGosreestr: {},    // госреестр -> [приборы]
+    byGrs: {},          // ГРС -> [приборы]
+    filesByGrs: {},     // ГРС -> [файлы]
+    actsByGrs: {},      // ГРС -> [акты]
+    instrByGrs: {},     // ГРС -> [инструкции]
+    tkByGrs: {},        // ГРС -> [ТК]
+  };
+
+  function normGrs(objectStr) {
+    // "ГРС Тихорецк, Краснодарский край..." -> "Тихорецк"
+    if (!objectStr) return '';
+    var m = /^ГРС\s+([^,]+)/i.exec(objectStr);
+    return m ? m[1].trim() : '';
+  }
+
+  function buildIndexes() {
+    var d = DB.raw;
+    if (!d) return;
+
+    DB.grs = d.grs || [];
+    DB.systems = d.systems || {};
+    DB.poverka = d.poverka || [];
+    DB.spravochnik = d.spravochnik || [];
+    DB.to = d.to || [];
+    DB.zamechania = d.zamechania || [];
+    DB.svyazi = d.svyazi || [];
+    DB.akty = d.akty || [];
+    DB.instructions = d.instructions || { grs: [], items: [] };
+    DB.instrFiles = d.instrFiles || {};
+    DB.tkFiles = d.tkFiles || [];
+    DB.meta = d.meta || {};
+
+    DB.byId = {};
+    DB.bySerial = {};
+    DB.byGosreestr = {};
+    DB.byGrs = {};
+    DB.filesByGrs = {};
+    DB.actsByGrs = {};
+    DB.instrByGrs = {};
+    DB.tkByGrs = {};
+
+    // приборы
+    DB.poverka.forEach(function (p) {
+      var id = String(p.id || '').trim();
+      if (id) DB.byId[id] = p;
+
+      var serial = String(p.serial || '').trim();
+      if (serial) {
+        if (!DB.bySerial[serial]) DB.bySerial[serial] = p;
+      }
+      var gr = String(p.gosreestr || '').trim();
+      if (gr) {
+        if (!DB.byGosreestr[gr]) DB.byGosreestr[gr] = [];
+        DB.byGosreestr[gr].push(p);
+      }
+      var g = normGrs(p.object);
+      p._grs = g;
+      if (g) {
+        if (!DB.byGrs[g]) DB.byGrs[g] = [];
+        DB.byGrs[g].push(p);
+      }
+    });
+
+    // файлы
+    DB.svyazi.forEach(function (s) {
+      if (!DB.filesByGrs[s.grs]) DB.filesByGrs[s.grs] = [];
+      DB.filesByGrs[s.grs].push(s.file);
+    });
+
+    // акты
+    DB.akty.forEach(function (a) {
+      if (!DB.actsByGrs[a.grs]) DB.actsByGrs[a.grs] = [];
+      DB.actsByGrs[a.grs].push(a);
+    });
+
+    // инструкции
+    DB.instructions.items.forEach(function (it) {
+      it.grs.forEach(function (g) {
+        if (!DB.instrByGrs[g]) DB.instrByGrs[g] = [];
+        DB.instrByGrs[g].push(it.name);
+      });
+    });
+
+    // ТК
+    DB.spravochnik.forEach(function (s) {
+      if (!DB.tkByGrs[s.grs]) DB.tkByGrs[s.grs] = [];
+      var exists = DB.tkByGrs[s.grs].some(function (x) { return x.num === s.num; });
+      if (!exists) DB.tkByGrs[s.grs].push(s);
+    });
+  }
+
+  function load() {
+    return fetch('data.json', { cache: 'no-cache' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (json) {
+        DB.raw = json;
+        buildIndexes();
+        return DB;
+      });
+  }
+
+  /* ---------- поиск ---------- */
+  function findDevice(id) {
+    // основной поиск по стабильному id (для QR)
+    var byId = DB.byId[String(id).trim()];
+    if (byId) return byId;
+    // резерв: по заводскому номеру
+    return DB.bySerial[String(id).trim()] || null;
+  }
+
+  function findDeviceByGosreestr(gr) {
+    var arr = DB.byGosreestr[String(gr).trim()];
+    return arr && arr.length ? arr[0] : null;
+  }
+
+  function devicesOfGrs(grs) {
+    return DB.byGrs[grs] || [];
+  }
+
+  /* ---------- сроки поверки ---------- */
+  function parseDate(str) {
+    if (!str) return null;
+    var m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(String(str).trim());
+    if (!m) return null;
+    var d = new Date(+m[3], +m[2] - 1, +m[1]);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function daysLeft(validStr) {
+    var d = parseDate(validStr);
+    if (!d) return null;
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.round((d - today) / 86400000);
+  }
+
+  function validStatus(validStr) {
+    var n = daysLeft(validStr);
+    if (n === null) return { key: 'none', label: '—', cls: 'tag-grey' };
+    if (n < 0) return { key: 'expired', label: 'просрочено ' + Math.abs(n) + ' дн.', cls: 'tag-red' };
+    if (n <= 60) return { key: 'soon', label: 'осталось ' + n + ' дн.', cls: 'tag-orange' };
+    return { key: 'ok', label: 'в порядке', cls: 'tag-green' };
+  }
+
+  function matchStatus(m) {
+    var s = String(m || '').trim().toLowerCase();
+    if (s === 'совпадает') return { label: 'совпадает', cls: 'tag-green' };
+    if (s === 'не совпадает') return { label: 'не совпадает', cls: 'tag-yellow' };
+    if (s === 'нет поверки') return { label: 'нет поверки', cls: 'tag-red' };
+    if (s === 'не подлежит поверке') return { label: 'не подлежит', cls: 'tag-grey' };
+    return { label: m || '—', cls: 'tag-grey' };
+  }
+
+  global.DB = DB;
+  global.DataLoader = {
+    load: load,
+    findDevice: findDevice,
+    findDeviceByGosreestr: findDeviceByGosreestr,
+    devicesOfGrs: devicesOfGrs,
+    parseDate: parseDate,
+    daysLeft: daysLeft,
+    validStatus: validStatus,
+    matchStatus: matchStatus,
+    normGrs: normGrs
+  };
+})(window);

@@ -1,0 +1,440 @@
+/* ============================================================
+   Главный контроллер
+   ============================================================ */
+(function (global) {
+  'use strict';
+
+  var BASE_URL = 'https://111mishanya111.github.io/GRS/';
+
+  var TABS = [
+    { id: 'home', name: 'Главная' },
+    { id: 'to', name: 'ТО' },
+    { id: 'tojournal', name: 'Журнал ТО' },
+    { id: 'docs', name: 'Документация' },
+    { id: 'bind', name: 'Привязка' },
+    { id: 'notes', name: 'Замечания' },
+    { id: 'poverka', name: 'Поверка' },
+    { id: 'expiry', name: 'Окончание поверки' },
+    { id: 'si', name: 'СИ на ГРС' },
+    { id: 'passwords', name: 'Пароли' }
+  ];
+
+  var App = {
+    currentTab: '',
+    params: {},
+    toastTimer: null,
+
+    /* ---------- инициализация ---------- */
+    init: function () {
+      bindLogin();
+      bindModal();
+
+      var role = Auth.current();
+      if (role) {
+        App.showApp();
+      } else {
+        App.showLogin();
+      }
+
+      window.addEventListener('hashchange', App.route);
+    },
+
+    /* ---------- вход ---------- */
+    showLogin: function () {
+      document.getElementById('loginScreen').classList.remove('hidden');
+      document.getElementById('app').classList.add('hidden');
+      setTimeout(function () {
+        var inp = document.getElementById('loginPassword');
+        if (inp) inp.focus();
+      }, 100);
+    },
+
+    showApp: function () {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('app').classList.remove('hidden');
+      App.renderNav();
+      App.route();
+    },
+
+    renderNav: function () {
+      var role = Auth.current();
+      if (!role) return;
+
+      document.getElementById('roleBadge').textContent = role.title;
+      document.getElementById('roleBadge').className = 'role-badge ' + role.cls;
+
+      var nav = TABS.filter(function (t) {
+        return role.tabs.indexOf(t.id) !== -1;
+      }).map(function (t) {
+        return '<button class="nav-link' + (t.id === App.currentTab ? ' active' : '') +
+          '" data-tab="' + t.id + '">' + t.name + '</button>';
+      }).join('');
+
+      document.getElementById('topbarNav').innerHTML = nav;
+
+      Array.prototype.slice.call(document.querySelectorAll('.nav-link')).forEach(function (b) {
+        b.addEventListener('click', function () {
+          App.go(b.getAttribute('data-tab'));
+        });
+      });
+
+      var counts = DB.meta.counts || {};
+      document.getElementById('footerInfo').textContent =
+        'ГРС: ' + (counts.grs || DB.grs.length) +
+        ' · приборов: ' + (counts.poverka || DB.poverka.length) +
+        ' · обновлено: ' + (DB.meta.built || '—');
+    },
+
+    /* ---------- роутинг ---------- */
+    route: function () {
+      var hash = location.hash.replace(/^#\/?/, '');
+      var parts = hash.split('/');
+      var page = parts[0] || 'home';
+      var arg = parts[1] || '';
+
+      // карточка прибора по QR
+      if (page === 'si' && arg) {
+        App.currentTab = 'si';
+        App.renderNav();
+        document.getElementById('content').innerHTML = Views.siCard(decodeURIComponent(arg));
+        App.bindGoto();
+        window.scrollTo(0, 0);
+        return;
+      }
+
+      if (!Auth.current()) { App.showLogin(); return; }
+
+      if (!Auth.can(page)) {
+        page = 'home';
+      }
+
+      App.currentTab = page;
+      App.renderNav();
+      App.render();
+      window.scrollTo(0, 0);
+    },
+
+    go: function (tab, params) {
+      App.params = params || {};
+      if (tab === 'si' && params && params.grs) {
+        location.hash = '#/si';
+        setTimeout(function () {
+          var sel = document.getElementById('siGrs');
+          if (sel) { sel.value = params.grs; sel.dispatchEvent(new Event('change')); }
+        }, 60);
+        return;
+      }
+      location.hash = '#/' + tab;
+    },
+
+    render: function () {
+      var page = App.currentTab || 'home';
+      var view = Views[page];
+      var content = document.getElementById('content');
+
+      if (!view) {
+        content.innerHTML = '<div class="empty">Страница не найдена</div>';
+        return;
+      }
+
+      try {
+        content.innerHTML = view(App.params || {});
+      } catch (e) {
+        console.error(e);
+        content.innerHTML = '<div class="empty">Ошибка отображения: ' + e.message + '</div>';
+        return;
+      }
+
+      var after = Views['after' + page.charAt(0).toUpperCase() + page.slice(1)];
+      if (after) {
+        try { after(App.params || {}); } catch (e) { console.error(e); }
+      }
+
+      App.bindGoto();
+    },
+
+    bindGoto: function () {
+      Array.prototype.slice.call(document.querySelectorAll('[data-goto]')).forEach(function (b) {
+        if (b._bound) return;
+        b._bound = true;
+        b.addEventListener('click', function () {
+          var t = b.getAttribute('data-goto');
+          if (t && Auth.can(t)) App.go(t);
+        });
+      });
+    },
+
+    /* ---------- URL прибора ---------- */
+    deviceUrl: function (serial) {
+      return BASE_URL + '#/si/' + encodeURIComponent(serial);
+    },
+
+    /* ---------- модальные окна ---------- */
+    openModal: function (cfg) {
+      var modal = document.getElementById('modal');
+      var box = modal.querySelector('.modal-box');
+
+      document.getElementById('modalTitle').textContent = cfg.title || '';
+      document.getElementById('modalBody').innerHTML = cfg.body || '';
+      document.getElementById('modalFoot').innerHTML = cfg.footer || '';
+
+      box.classList.toggle('wide', !!cfg.wide);
+      modal.classList.remove('hidden');
+
+      if (cfg.after) setTimeout(cfg.after, 30);
+    },
+
+    closeModal: function () {
+      document.getElementById('modal').classList.add('hidden');
+    },
+
+    /* ---------- уведомления ---------- */
+    toast: function (msg, type) {
+      var t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast' + (type ? ' ' + type : '');
+      t.classList.remove('hidden');
+      clearTimeout(App.toastTimer);
+      App.toastTimer = setTimeout(function () {
+        t.classList.add('hidden');
+      }, 2800);
+    },
+
+    /* ---------- модал: добавить замечание ---------- */
+    openNoteModal: function (onDone) {
+      var opts = DB.grs.map(function (g) {
+        return '<option value="' + g + '">' + g + '</option>';
+      }).join('');
+
+      var body =
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">ГРС</label>' +
+        '<select class="select" id="nGrs">' + opts + '</select></div>' +
+        '<div class="form-group"><label class="form-label">Дата</label>' +
+        '<input type="date" class="input" id="nDate" value="' + new Date().toISOString().slice(0, 10) + '"></div>' +
+        '</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">Замечание</label>' +
+        '<textarea class="textarea" id="nText" placeholder="Опишите замечание"></textarea></div>' +
+        '</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">Кто внёс</label>' +
+        '<input type="text" class="input" id="nAuthor" placeholder="Фамилия И.О."></div>' +
+        '</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">Фото</label>' +
+        '<input type="file" class="input" id="nPhoto" accept="image/*"></div>' +
+        '</div>' +
+        '<div id="nPreview"></div>';
+
+      App.openModal({
+        title: 'Добавить замечание',
+        body: body,
+        footer: '<button class="btn btn-ghost" id="nCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="nSave">Добавить</button>',
+        after: function () {
+          document.getElementById('nCancel').addEventListener('click', App.closeModal);
+
+          var fileInput = document.getElementById('nPhoto');
+          var preview = document.getElementById('nPreview');
+          var file = null;
+
+          fileInput.addEventListener('change', function () {
+            file = fileInput.files[0] || null;
+            if (!file) { preview.innerHTML = ''; return; }
+            if (file.size > 8 * 1024 * 1024) {
+              App.toast('Фото больше 8 МБ', 'error');
+              fileInput.value = '';
+              file = null;
+              return;
+            }
+            var reader = new FileReader();
+            reader.onload = function () {
+              preview.innerHTML = '<img src="' + reader.result +
+                '" style="max-width:100%;max-height:180px;border-radius:6px;margin-top:8px">';
+            };
+            reader.readAsDataURL(file);
+          });
+
+          document.getElementById('nSave').addEventListener('click', function () {
+            var grs = document.getElementById('nGrs').value;
+            var date = document.getElementById('nDate').value;
+            var text = document.getElementById('nText').value.trim();
+            var author = document.getElementById('nAuthor').value.trim();
+
+            if (!text) return App.toast('Опишите замечание', 'error');
+            if (!author) return App.toast('Укажите, кто внёс', 'error');
+
+            var btn = document.getElementById('nSave');
+            btn.disabled = true;
+            btn.textContent = 'Сохранение…';
+
+            var upload = file ? Api.photos.upload(file, grs) : Promise.resolve(null);
+
+            upload.then(function (up) {
+              return Api.notes.add({
+                grs: grs,
+                date: date,
+                text: text,
+                author: author,
+                photoPath: up ? up.path : null
+              });
+            }).then(function () {
+              App.closeModal();
+              App.toast('Замечание добавлено', 'success');
+              if (typeof onDone === 'function') onDone();
+            }).catch(function (e) {
+              btn.disabled = false;
+              btn.textContent = 'Добавить';
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+        }
+      });
+    },
+
+    /* ---------- модал: снять замечание ---------- */
+    openRemoveNoteModal: function (id, onDone, photoPath) {
+      var body =
+        '<p style="font-size:13px;margin-bottom:14px;color:var(--grey-700)">' +
+        'Для снятия замечания введите пароль.</p>' +
+        (photoPath
+          ? '<p style="font-size:12px;margin-bottom:14px;color:var(--orange);' +
+            'background:var(--orange-bg);padding:10px 12px;border-radius:5px">' +
+            'Фотография будет удалена. Текст замечания останется в истории.</p>'
+          : '') +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">Пароль</label>' +
+        '<input type="password" class="input" id="rmPwd"></div>' +
+        '</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">Кто устранил</label>' +
+        '<input type="text" class="input" id="rmBy" placeholder="Фамилия И.О."></div>' +
+        '</div>';
+
+      App.openModal({
+        title: 'Снять замечание',
+        body: body,
+        footer: '<button class="btn btn-ghost" id="rmCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="rmSave">Снять</button>',
+        after: function () {
+          document.getElementById('rmCancel').addEventListener('click', App.closeModal);
+          document.getElementById('rmPwd').focus();
+
+          document.getElementById('rmSave').addEventListener('click', function () {
+            var pwd = document.getElementById('rmPwd').value;
+            var by = document.getElementById('rmBy').value.trim();
+
+            if (!Auth.checkRemovePassword(pwd)) {
+              return App.toast('Неверный пароль', 'error');
+            }
+            if (!by) return App.toast('Укажите, кто устранил', 'error');
+
+            var btn = document.getElementById('rmSave');
+            btn.disabled = true;
+            btn.textContent = 'Сохранение…';
+
+            Api.notes.close(id, by, photoPath).then(function () {
+              App.closeModal();
+              App.toast('Замечание снято', 'success');
+              if (typeof onDone === 'function') onDone();
+            }).catch(function (e) {
+              btn.disabled = false;
+              btn.textContent = 'Снять';
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+        }
+      });
+    },
+
+    /* ---------- модал: история замечаний ---------- */
+    openHistoryModal: function (notes) {
+      var cfg = Views.historyModal(notes);
+      App.openModal({
+        title: cfg.title,
+        body: cfg.body,
+        wide: cfg.wide,
+        footer: '<button class="btn btn-ghost" id="hClose">Закрыть</button>',
+        after: function () {
+          document.getElementById('hClose').addEventListener('click', App.closeModal);
+        }
+      });
+    },
+
+    /* ---------- модал: QR ---------- */
+    openQRModal: function (devices, forPrint) {
+      var cfg = Views.qrModal(devices, forPrint);
+      App.openModal(cfg);
+    }
+  };
+
+  /* ---------- привязка обработчиков ---------- */
+  function bindLogin() {
+    var form = document.getElementById('loginForm');
+    if (!form) return;
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var pwd = document.getElementById('loginPassword').value;
+      var err = document.getElementById('loginError');
+
+      var res = Auth.login(pwd);
+      if (!res.ok) {
+        err.textContent = res.error;
+        document.getElementById('loginPassword').value = '';
+        return;
+      }
+
+      err.textContent = '';
+      document.getElementById('loginPassword').value = '';
+      App.showApp();
+      App.toast('Добро пожаловать, ' + res.role.title, 'success');
+    });
+
+    var logout = document.getElementById('logoutBtn');
+    if (logout) {
+      logout.addEventListener('click', function () {
+        Auth.logout();
+        location.hash = '';
+        App.currentTab = '';
+        App.showLogin();
+      });
+    }
+  }
+
+  function bindModal() {
+    var close = document.getElementById('modalClose');
+    if (close) close.addEventListener('click', App.closeModal);
+
+    var modal = document.getElementById('modal');
+    if (modal) {
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) App.closeModal();
+      });
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') App.closeModal();
+    });
+  }
+
+  /* ---------- старт ---------- */
+  document.addEventListener('DOMContentLoaded', function () {
+    DataLoader.load()
+      .then(function () {
+        App.init();
+      })
+      .catch(function (e) {
+        console.error('Ошибка загрузки данных:', e);
+        document.body.innerHTML =
+          '<div style="padding:40px;text-align:center;font-family:sans-serif">' +
+          '<h2 style="color:#C62828">Не удалось загрузить данные</h2>' +
+          '<p style="color:#666;margin-top:10px">' + e.message + '</p>' +
+          '<p style="color:#666;margin-top:10px">Проверьте, что файл data.json доступен.</p>' +
+          '</div>';
+      });
+  });
+
+  global.App = App;
+})(window);

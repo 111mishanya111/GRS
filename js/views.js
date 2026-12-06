@@ -1,0 +1,1282 @@
+/* ============================================================
+   Отображение страниц
+   ============================================================ */
+(function (global) {
+  'use strict';
+
+  var V = {};
+
+  /* ---------- утилиты ---------- */
+  function esc(s) {
+    if (s === null || s === undefined) return '';
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function el(html) {
+    var d = document.createElement('div');
+    d.innerHTML = html.trim();
+    return d.firstElementChild;
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d)) return iso;
+    var dd = String(d.getDate()).padStart(2, '0');
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    return dd + '.' + mm + '.' + d.getFullYear();
+  }
+
+  function grsOptions(selected, allLabel) {
+    var h = '';
+    if (allLabel) {
+      h += '<option value=""' + (!selected ? ' selected' : '') + '>' + esc(allLabel) + '</option>';
+    }
+    DB.grs.forEach(function (g) {
+      h += '<option value="' + esc(g) + '"' + (g === selected ? ' selected' : '') + '>' + esc(g) + '</option>';
+    });
+    return h;
+  }
+
+  function pageHead(title, sub, actions) {
+    return '<div class="page-head">' +
+      '<div><div class="page-title">' + esc(title) + '</div>' +
+      (sub ? '<div class="page-sub">' + esc(sub) + '</div>' : '') + '</div>' +
+      (actions ? '<div class="page-actions">' + actions + '</div>' : '') +
+      '</div>';
+  }
+
+  function emptyState(text) {
+    return '<div class="empty"><div class="empty-icon">⌕</div>' + esc(text) + '</div>';
+  }
+
+  /* ============================================================
+     ГЛАВНАЯ
+     ============================================================ */
+  V.home = function () {
+    var role = Auth.current();
+    var c = DB.meta.counts || {};
+
+    var sections = [
+      { id: 'to', name: 'Техническое обслуживание', desc: 'Учёт ТО по системам автоматизации ГРС' },
+      { id: 'docs', name: 'Документация по эксплуатации', desc: 'Технологические карты, регламенты, ППР, сканы' },
+      { id: 'poverka', name: 'Поверка приборов', desc: 'Реестр поверок средств измерений' },
+      { id: 'bind', name: 'Привязка сканов', desc: 'Связать загруженные сканы с ГРС' },
+      { id: 'notes', name: 'Замечания', desc: 'Замечания по ГРС с фотографиями' },
+      { id: 'si', name: 'СИ на ГРС', desc: 'Приборы по ГРС, карточки и QR-коды' },
+      { id: 'passwords', name: 'Пароли и доступы', desc: 'Управление паролями и правами доступа' }
+    ];
+
+    var grid = sections.map(function (s) {
+      var allowed = Auth.can(s.id);
+      return '<div class="section-card' + (allowed ? '' : ' locked') + '"' +
+        (allowed ? ' data-goto="' + s.id + '"' : '') + '>' +
+        '<div class="section-name">' + esc(s.name) + '</div>' +
+        '<div class="section-desc">' + esc(s.desc) + '</div>' +
+        '</div>';
+    }).join('');
+
+    return '<div class="page-head"><div>' +
+      '<div class="page-title">БЕРЕЗАНСКОЕ ЛПУМГ</div>' +
+      '<div class="page-sub">Единая база: техническое обслуживание, документация, поверка приборов</div>' +
+      '</div></div>' +
+
+      '<div class="card"><div class="card-head"><div class="card-title">Сводка</div></div>' +
+      '<div class="card-body">' +
+      '<div class="section-grid">' +
+      statCard('ГРС', c.grs || DB.grs.length) +
+      statCard('Приборов', c.poverka || DB.poverka.length) +
+      statCard('Документов', c.svyazi || 0) +
+      statCard('Актов', c.akty || 0) +
+      '</div></div></div>' +
+
+      '<div class="card"><div class="card-head"><div class="card-title">РАЗДЕЛЫ</div>' +
+      (role ? '<span class="role-badge ' + role.cls + '">' + esc(role.title) + '</span>' : '') +
+      '</div><div class="card-body"><div class="section-grid">' + grid + '</div></div></div>' +
+
+      '<div class="card"><div class="card-head"><div class="card-title">Как работать</div></div>' +
+      '<div class="card-body" style="font-size:12.5px;line-height:1.9;color:var(--grey-700)">' +
+      '• Кнопка с домиком в шапке возвращает на главную.<br>' +
+      '• ТО: выберите ГРС, отметьте системы галочками, заполните данные, нажмите «Провести ТО».<br>' +
+      '• Журнал ТО: выберите «Все ГРС» или конкретную ГРС.<br>' +
+      '• Документация: выберите ГРС — появятся ссылки на регламент, ППР и привязанные сканы.<br>' +
+      '• СИ на ГРС: отметьте приборы галочками — можно распечатать QR-коды.<br>' +
+      '• Замечания: добавьте фото, снятие — по паролю.<br>' +
+      '• Печать любого раздела — Ctrl+P.' +
+      '</div></div>';
+  };
+
+  function statCard(label, value) {
+    return '<div class="section-card" style="cursor:default;border-left-color:var(--accent)">' +
+      '<div class="section-name" style="font-size:26px;color:var(--blue)">' + esc(value) + '</div>' +
+      '<div class="section-desc">' + esc(label) + '</div></div>';
+  }
+
+  /* ============================================================
+     ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ
+     ============================================================ */
+  V.to = function () {
+    var html = pageHead('Техническое обслуживание', 'Учёт ТО по системам автоматизации ГРС');
+
+    html += '<div class="card"><div class="card-body">' +
+      '<div class="form-row">' +
+      '<div class="form-group grow"><label class="form-label">Выберите ГРС</label>' +
+      '<select class="select" id="toGrs"><option value="">— выберите —</option>' +
+      grsOptions('') + '</select></div></div>' +
+      '<div id="toSystems"></div>' +
+      '</div></div>';
+
+    html += '<div class="card" id="toFormCard" style="display:none">' +
+      '<div class="card-head"><div class="card-title">Данные о проведённом ТО</div></div>' +
+      '<div class="card-body">' +
+      '<div class="form-row">' +
+      '<div class="form-group"><label class="form-label">Дата проведения</label>' +
+      '<input type="date" class="input" id="toDate"></div>' +
+      '<div class="form-group grow"><label class="form-label">Кто провёл</label>' +
+      '<input type="text" class="input" id="toWho" placeholder="Фамилия И.О."></div>' +
+      '<div class="form-group"><label class="form-label">Оператор смены</label>' +
+      '<input type="text" class="input" id="toOperator" placeholder="Фамилия И.О."></div>' +
+      '</div>' +
+      '<div class="form-row">' +
+      '<div class="form-group grow"><label class="form-label">Примечание</label>' +
+      '<input type="text" class="input" id="toNote" placeholder="Необязательно"></div>' +
+      '</div>' +
+      '<button class="btn btn-primary" id="toSubmit">Провести ТО</button>' +
+      '</div></div>';
+
+    html += '<div class="card"><div class="card-head"><div class="card-title">Последние записи</div>' +
+      '<button class="btn btn-ghost btn-sm" data-goto="tojournal">Открыть журнал</button></div>' +
+      '<div class="card-body tight"><div id="toRecent"></div></div></div>';
+
+    return html;
+  };
+
+  V.afterTo = function () {
+    var sel = document.getElementById('toGrs');
+    if (!sel) return;
+
+    sel.addEventListener('change', function () {
+      var g = sel.value;
+      var box = document.getElementById('toSystems');
+      var formCard = document.getElementById('toFormCard');
+
+      if (!g) {
+        box.innerHTML = '';
+        formCard.style.display = 'none';
+        return;
+      }
+
+      var systems = DB.systems[g] || [];
+      if (!systems.length) {
+        box.innerHTML = '<div class="empty">Для этой ГРС системы не заданы</div>';
+        formCard.style.display = 'none';
+        return;
+      }
+
+      var rows = systems.map(function (s, i) {
+        return '<tr>' +
+          '<td class="chk"><input type="checkbox" class="to-chk" data-sys="' + esc(s.name) + '"></td>' +
+          '<td>' + esc(s.name) + '</td>' +
+          '<td class="num">' + esc(s.tk) + '</td>' +
+          '</tr>';
+      }).join('');
+
+      box.innerHTML = '<div class="card" style="margin-top:14px">' +
+        '<div class="card-head"><div class="card-title">Системы автоматизации на этой ГРС</div></div>' +
+        '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
+        '<thead><tr><th class="chk">Отметка</th><th>Система автоматизации</th><th class="num">Карт ТК</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div></div></div>';
+
+      formCard.style.display = 'block';
+      document.getElementById('toDate').value = new Date().toISOString().slice(0, 10);
+    });
+
+    var submit = document.getElementById('toSubmit');
+    if (submit) {
+      submit.addEventListener('click', function () {
+        var g = sel.value;
+        var date = document.getElementById('toDate').value;
+        var who = document.getElementById('toWho').value.trim();
+        var oper = document.getElementById('toOperator').value.trim();
+        var note = document.getElementById('toNote').value.trim();
+
+        var checked = Array.prototype.slice.call(document.querySelectorAll('.to-chk:checked'))
+          .map(function (c) { return c.getAttribute('data-sys'); });
+
+        if (!g) return App.toast('Выберите ГРС', 'error');
+        if (!checked.length) return App.toast('Отметьте хотя бы одну систему', 'error');
+        if (!date) return App.toast('Укажите дату', 'error');
+        if (!who) return App.toast('Укажите, кто провёл', 'error');
+
+        submit.disabled = true;
+        submit.textContent = 'Сохранение…';
+
+        Promise.all(checked.map(function (sys) {
+          return Api.to.add({
+            grs: g,
+            system: sys,
+            date: date,
+            who: who,
+            operator: oper,
+            note: note
+          });
+        })).then(function () {
+          submit.disabled = false;
+          submit.textContent = 'Провести ТО';
+          App.toast('ТО проведено: ' + checked.length + ' систем', 'success');
+          renderToRecent();
+        }).catch(function (e) {
+          submit.disabled = false;
+          submit.textContent = 'Провести ТО';
+          App.toast('Ошибка: ' + e.message, 'error');
+        });
+      });
+    }
+
+    renderToRecent();
+  };
+
+  function renderToRecent() {
+    var box = document.getElementById('toRecent');
+    if (!box) return;
+    box.innerHTML = '<div class="empty">Загрузка…</div>';
+
+    Api.to.list().then(function (arr) {
+      arr = (arr || []).slice(0, 10);
+      if (!arr.length) { box.innerHTML = emptyState('Записей пока нет'); return; }
+
+      var rows = arr.map(function (r, i) {
+        return '<tr><td class="num">' + (i + 1) + '</td>' +
+          '<td>' + esc(r.date) + '</td>' +
+          '<td>' + esc(r.grs) + '</td>' +
+          '<td>' + esc(r.system) + '</td>' +
+          '<td>' + esc(r.who) + '</td>' +
+          '<td>' + esc(r.operator) + '</td></tr>';
+      }).join('');
+
+      box.innerHTML = '<div class="table-wrap"><table class="data">' +
+        '<thead><tr><th class="num">№</th><th>Дата</th><th>ГРС</th><th>Система</th><th>Кто провёл</th><th>Оператор</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>';
+    }).catch(function (e) {
+      box.innerHTML = emptyState('Ошибка загрузки: ' + e.message);
+    });
+  }
+
+  /* ============================================================
+     ЖУРНАЛ ТО — с фильтром ГРС
+     ============================================================ */
+  V.tojournal = function () {
+    var html = pageHead('Журнал технического обслуживания', 'Все записи о проведённых ТО');
+
+    html += '<div class="card"><div class="card-body">' +
+      '<div class="form-row">' +
+      '<div class="form-group grow"><label class="form-label">Показывать</label>' +
+      '<select class="select" id="journalGrs">' + grsOptions('', 'Все ГРС') + '</select></div>' +
+      '<div class="form-group"><label class="form-label">&nbsp;</label>' +
+      '<button class="btn btn-ghost" id="journalExport">Экспорт CSV</button></div>' +
+      '</div></div></div>';
+
+    html += '<div class="card"><div class="card-body tight"><div id="journalTable"></div></div></div>';
+    return html;
+  };
+
+  V.afterTojournal = function () {
+    var sel = document.getElementById('journalGrs');
+    var exp = document.getElementById('journalExport');
+    var cache = [];
+
+    function draw() {
+      var g = sel.value;
+      var arr = cache;
+      if (g) arr = arr.filter(function (r) { return r.grs === g; });
+
+      var box = document.getElementById('journalTable');
+      if (!arr.length) { box.innerHTML = emptyState('Записей нет'); return; }
+
+      var rows = arr.map(function (r, i) {
+        return '<tr><td class="num">' + (i + 1) + '</td>' +
+          '<td>' + esc(r.date) + '</td>' +
+          '<td>' + esc(r.grs) + '</td>' +
+          '<td>' + esc(r.system) + '</td>' +
+          '<td>' + esc(r.who) + '</td>' +
+          '<td>' + esc(r.operator) + '</td>' +
+          '<td>' + esc(r.note) + '</td></tr>';
+      }).join('');
+
+      box.innerHTML = '<div class="table-wrap"><table class="data">' +
+        '<thead><tr><th class="num">№</th><th>Дата</th><th>ГРС</th><th>Система</th>' +
+        '<th>Кто провёл</th><th>Оператор</th><th>Примечание</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>';
+    }
+
+    function load() {
+      var box = document.getElementById('journalTable');
+      if (box) box.innerHTML = '<div class="empty">Загрузка…</div>';
+      Api.to.list().then(function (arr) {
+        cache = arr || [];
+        draw();
+      }).catch(function (e) {
+        if (box) box.innerHTML = emptyState('Ошибка загрузки: ' + e.message);
+      });
+    }
+
+    sel.addEventListener('change', draw);
+
+    exp.addEventListener('click', function () {
+      var g = sel.value;
+      var arr = cache;
+      if (g) arr = arr.filter(function (r) { return r.grs === g; });
+      if (!arr.length) return App.toast('Нет данных', 'error');
+
+      var csv = 'Дата;ГРС;Система;Кто провёл;Оператор;Примечание\n' +
+        arr.map(function (r) {
+          return [r.date, r.grs, r.system, r.who, r.operator, r.note]
+            .map(function (v) { return '"' + String(v || '').replace(/"/g, '""') + '"'; })
+            .join(';');
+        }).join('\n');
+
+      var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Журнал_ТО_' + new Date().toISOString().slice(0, 10) + '.csv';
+      a.click();
+      App.toast('Файл сохранён', 'success');
+    });
+
+    load();
+  };
+
+  /* ============================================================
+     ДОКУМЕНТАЦИЯ
+     ============================================================ */
+  V.docs = function () {
+    var html = pageHead('Документация по эксплуатации', 'Регламенты, ППР, инструкции и акты по ГРС',
+      Auth.canQR() ? '' : '');
+
+    html += '<div class="card"><div class="card-body">' +
+      '<div class="form-row">' +
+      '<div class="form-group grow"><label class="form-label">Выберите ГРС</label>' +
+      '<select class="select" id="docsGrs"><option value="">— выберите —</option>' +
+      grsOptions('') + '</select></div>' +
+      '<div class="form-group"><label class="form-label">&nbsp;</label>' +
+      '<button class="btn btn-accent" id="docsSiBtn" disabled>СИ на ГРС</button></div>' +
+      '</div></div></div>';
+
+    html += '<div id="docsContent"></div>';
+    return html;
+  };
+
+  V.afterDocs = function () {
+    var sel = document.getElementById('docsGrs');
+    var siBtn = document.getElementById('docsSiBtn');
+
+    sel.addEventListener('change', function () {
+      var g = sel.value;
+      siBtn.disabled = !g;
+      drawDocs(g);
+    });
+
+    siBtn.addEventListener('click', function () {
+      var g = sel.value;
+      if (!g) return;
+      App.go('si', { grs: g });
+    });
+
+    if (sel.value) drawDocs(sel.value);
+  };
+
+  /* ---------- файловые ссылки ---------- */
+  function docUrl(relPath) {
+    // "Инструкции по эксплуатации\X.pdf" -> "docs/instructions/X.pdf"
+    var p = String(relPath).replace(/\\/g, '/');
+    var low = p.toLowerCase();
+
+    if (low.indexOf('инструкции по эксплуатации/') === 0) {
+      return 'docs/instructions/' + encodeURIComponent(p.split('/').pop());
+    }
+    if (low.indexOf('технологические карты') >= 0) {
+      return 'docs/tk/' + encodeURIComponent(p.split('/').pop());
+    }
+    return null;
+  }
+
+  // поиск файла техкарты по номеру
+  function tkFile(num) {
+    // файлы называются "ТК № 1  Кабели контрольные.XLSX"
+    var n = String(num).trim();
+    var all = DB.tkFiles || [];
+    for (var i = 0; i < all.length; i++) {
+      var m = /^ТК\s*№\s*(\d+)/i.exec(all[i]);
+      if (m && m[1] === n) return all[i];
+    }
+    return null;
+  }
+
+  function drawDocs(g) {
+    var box = document.getElementById('docsContent');
+    if (!g) { box.innerHTML = ''; return; }
+
+    var h = '';
+
+    // документы ГРС
+    h += '<div class="card"><div class="card-head"><div class="card-title">Документы ГРС</div></div>' +
+      '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
+      '<thead><tr><th class="num">№</th><th>Документ</th><th>Описание</th><th>Открыть</th></tr></thead><tbody>';
+
+    h += '<tr><td class="num">1</td><td>Регламент эксплуатации</td>' +
+      '<td>Утверждённый регламент по этой ГРС</td>' +
+      '<td><a href="docs/regulations/' + encodeURIComponent('Регламенты по ГРС.xlsx') +
+      '" target="_blank">Открыть</a></td></tr>';
+
+    h += '<tr><td class="num">2</td><td>График ТО и ППР</td>' +
+      '<td>Годовой график планово-предупредительных работ</td>' +
+      '<td><a href="docs/regulations/' + encodeURIComponent('ППР КИПиА на ГРС.xlsx') +
+      '" target="_blank">Открыть</a></td></tr>';
+
+    h += '</tbody></table></div></div></div>';
+
+    // техкарты
+    var tks = DB.tkByGrs[g] || [];
+    if (tks.length) {
+      h += '<div class="card"><div class="card-head"><div class="card-title">Технологические карты (' + tks.length + ')</div></div>' +
+        '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
+        '<thead><tr><th class="num">№ ТК</th><th>Наименование</th><th>Файл</th></tr></thead><tbody>';
+      tks.forEach(function (t) {
+        var f = tkFile(t.num);
+        var link = f
+          ? '<a href="docs/tk/' + encodeURIComponent(f) + '" target="_blank">Открыть</a>'
+          : '<span style="color:var(--grey-500)">нет файла</span>';
+        h += '<tr><td class="num">' + esc(t.num) + '</td><td>' + esc(t.name) + '</td>' +
+          '<td>' + link + '</td></tr>';
+      });
+      h += '</tbody></table></div></div></div>';
+    }
+
+    // инструкции
+    var instr = DB.instrByGrs[g] || [];
+    if (instr.length) {
+      h += '<div class="card"><div class="card-head"><div class="card-title">Инструкции по эксплуатации (' + instr.length + ')</div></div>' +
+        '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
+        '<thead><tr><th class="num">№</th><th>Инструкция</th><th>Открыть</th></tr></thead><tbody>';
+      instr.forEach(function (nm, i) {
+        var fname = 'Инструкция по эксплуатации ' + nm + '.pdf';
+        var alt = 'Инструкция по эксплуатации  ' + nm + '.pdf';
+        var real = (DB.instrFiles && DB.instrFiles[nm]) || alt;
+        h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(nm) + '</td>' +
+          '<td><a href="docs/instructions/' + encodeURIComponent(real) +
+          '" target="_blank">Открыть</a></td></tr>';
+      });
+      h += '</tbody></table></div></div></div>';
+    }
+
+    // акты
+    var acts = DB.actsByGrs[g] || [];
+    if (acts.length) {
+      h += '<div class="card"><div class="card-head"><div class="card-title">Акты проверки по ГРС (' + acts.length + ')</div></div>' +
+        '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
+        '<thead><tr><th class="num">№</th><th>Система автоматизации</th><th>Файл акта</th></tr></thead><tbody>';
+      acts.forEach(function (a, i) {
+        h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(a.system) + '</td>' +
+          '<td><a href="docs/acts/' + encodeURIComponent(a.system) + '/' +
+          encodeURIComponent(a.file) + '" target="_blank">' + esc(a.file) + '</a></td></tr>';
+      });
+      h += '</tbody></table></div></div></div>';
+    }
+
+    // сканы (только те, у которых есть файл на сайте)
+    var files = DB.filesByGrs[g] || [];
+    var available = files.filter(function (f) { return docUrl(f) !== null; });
+    if (available.length) {
+      h += '<div class="card"><div class="card-head"><div class="card-title">Загруженные сканы (' + available.length + ')</div></div>' +
+        '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
+        '<thead><tr><th class="num">№</th><th>Тип документа</th><th>Файл</th></tr></thead><tbody>';
+      available.forEach(function (f, i) {
+        var parts = f.split('\\');
+        var type = parts.length > 1 ? parts[0] : 'Общие';
+        var name = parts[parts.length - 1];
+        h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(type) + '</td>' +
+          '<td><a href="' + docUrl(f) + '" target="_blank">' + esc(name) + '</a></td></tr>';
+      });
+      h += '</tbody></table></div></div></div>';
+    }
+
+    if (h.indexOf('<table') === -1) h = emptyState('Для этой ГРС документов нет');
+    box.innerHTML = h;
+  }
+
+  /* ============================================================
+     ПРИВЯЗКА СКАНОВ
+     ============================================================ */
+  V.bind = function () {
+    var html = pageHead('Привязка сканов к ГРС',
+      'Выберите ГРС, отметьте файлы, нажмите «Привязать»');
+
+    html += '<div class="card"><div class="card-body">' +
+      '<div class="form-row">' +
+      '<div class="form-group grow"><label class="form-label">Выберите ГРС</label>' +
+      '<select class="select" id="bindGrs"><option value="">— выберите —</option>' +
+      grsOptions('') + '</select></div>' +
+      '<div class="form-group"><label class="form-label">&nbsp;</label>' +
+      '<button class="btn btn-primary" id="bindApply" disabled>Привязать отмеченные</button></div>' +
+      '</div></div></div>';
+
+    html += '<div id="bindContent"></div>';
+    return html;
+  };
+
+  V.afterBind = function () {
+    var sel = document.getElementById('bindGrs');
+    var btn = document.getElementById('bindApply');
+
+    sel.addEventListener('change', function () {
+      var g = sel.value;
+      btn.disabled = !g;
+      drawBind(g);
+    });
+
+    btn.addEventListener('click', function () {
+      var g = sel.value;
+      if (!g) return;
+      var checked = Array.prototype.slice.call(document.querySelectorAll('.bind-chk:checked'));
+      if (!checked.length) return App.toast('Отметьте файлы', 'error');
+
+      var added = 0;
+      checked.forEach(function (c) {
+        if (Store.addBinding(g, c.getAttribute('data-file'))) added++;
+      });
+      App.toast('Привязано: ' + added, 'success');
+      drawBind(g);
+    });
+
+    if (sel.value) drawBind(sel.value);
+  };
+
+  function drawBind(g) {
+    var box = document.getElementById('bindContent');
+    if (!g) { box.innerHTML = ''; return; }
+
+    // все файлы из папки «Инструкции» + уже привязанные
+    var bound = (DB.filesByGrs[g] || []).slice();
+    var extra = Store.getBindings().filter(function (b) { return b.grs === g; })
+      .map(function (b) { return b.file; });
+    extra.forEach(function (f) { if (bound.indexOf(f) === -1) bound.push(f); });
+
+    if (!bound.length) { box.innerHTML = emptyState('Файлов не найдено'); return; }
+
+    var rows = bound.map(function (f, i) {
+      var parts = f.split('\\');
+      var type = parts.length > 1 ? parts[0] : 'Общие';
+      var name = parts[parts.length - 1];
+      return '<tr><td class="chk"><input type="checkbox" class="bind-chk" data-file="' + esc(f) + '"></td>' +
+        '<td class="num">' + (i + 1) + '</td>' +
+        '<td>' + esc(type) + '</td>' +
+        '<td>' + esc(name) + '</td></tr>';
+    }).join('');
+
+    box.innerHTML = '<div class="card"><div class="card-head">' +
+      '<div class="card-title">Сканы в папке (' + bound.length + ')</div></div>' +
+      '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
+      '<thead><tr><th class="chk">Отметка</th><th class="num">№</th><th>Тип документа</th><th>Файл</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div></div></div>';
+  }
+
+  /* ============================================================
+     ЗАМЕЧАНИЯ
+     ============================================================ */
+  V.notes = function () {
+    var actions = '<button class="btn btn-ghost" id="notesHistory">История замечаний</button>';
+    actions += '<button class="btn btn-primary" id="notesAdd">Добавить замечание</button>';
+
+    var html = pageHead('Замечания по ГРС', 'Замечания с фотографиями и история устранения', actions);
+
+    html += '<div class="card"><div class="card-body">' +
+      '<div class="form-row">' +
+      '<div class="form-group grow"><label class="form-label">Показывать</label>' +
+      '<select class="select" id="notesGrs">' + grsOptions('', 'Все ГРС') + '</select></div>' +
+      '<div class="form-group"><label class="form-label">&nbsp;</label>' +
+      '<button class="btn btn-ghost" id="notesRefresh">Обновить</button></div>' +
+      '</div></div></div>';
+
+    html += '<div class="card"><div class="card-body tight"><div id="notesTable">' +
+      '<div class="empty">Загрузка…</div></div></div></div>';
+    return html;
+  };
+
+  V.afterNotes = function () {
+    var sel = document.getElementById('notesGrs');
+    var cache = [];
+
+    document.getElementById('notesAdd').addEventListener('click', function () {
+      App.openNoteModal(function () { load(); });
+    });
+
+    document.getElementById('notesHistory').addEventListener('click', function () {
+      App.openHistoryModal(cache);
+    });
+
+    document.getElementById('notesRefresh').addEventListener('click', load);
+    sel.addEventListener('change', function () { render(sel.value); });
+
+    function load() {
+      var box = document.getElementById('notesTable');
+      if (box) box.innerHTML = '<div class="empty">Загрузка…</div>';
+      Api.notes.list().then(function (arr) {
+        cache = arr || [];
+        render(sel.value);
+      }).catch(function (e) {
+        if (box) box.innerHTML = emptyState('Ошибка загрузки: ' + e.message);
+      });
+    }
+
+    function render(g) {
+      var box = document.getElementById('notesTable');
+      if (!box) return;
+      var arr = cache;
+      if (g) arr = arr.filter(function (n) { return n.grs === g; });
+
+      if (!arr.length) { box.innerHTML = emptyState('Замечаний нет'); return; }
+
+      var canRemove = Auth.canRemoveNote();
+
+      var rows = arr.map(function (n, i) {
+        var photo = '—';
+        if (n.photo || n.photoPath) {
+          var href = n.photo || Api.photoUrl(n.photoPath);
+          if (href) {
+            photo = '<a href="' + esc(href) + '" target="_blank">Фото</a>';
+          } else {
+            photo = '<span style="color:var(--grey-500)">' + esc(n.photoPath || '') + '</span>';
+          }
+        }
+        var status = n.status === 'closed'
+          ? '<span class="tag tag-green">устранено</span>'
+          : '<span class="tag tag-red">открыто</span>';
+        var action = '';
+        if (canRemove && n.status !== 'closed') {
+          action = '<button class="btn btn-xs btn-ghost note-close" data-id="' + esc(n.id) + '">Снять</button>';
+        } else if (n.status === 'closed') {
+          action = '<span class="tag tag-grey">' + esc(n.closedBy || '') + '</span>';
+        }
+
+        return '<tr>' +
+          '<td class="num">' + (i + 1) + '</td>' +
+          '<td>' + esc(n.grs) + '</td>' +
+          '<td>' + esc(n.date) + '</td>' +
+          '<td>' + esc(n.text) + '</td>' +
+          '<td>' + photo + '</td>' +
+          '<td>' + esc(n.author) + '</td>' +
+          '<td>' + status + '</td>' +
+          '<td>' + action + '</td>' +
+          '</tr>';
+      }).join('');
+
+      box.innerHTML = '<div class="table-wrap"><table class="data">' +
+        '<thead><tr><th class="num">№</th><th>ГРС</th><th>Дата</th><th>Замечание</th>' +
+        '<th>Фото</th><th>Кто внёс</th><th>Статус</th><th></th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>';
+
+      Array.prototype.slice.call(box.querySelectorAll('.note-close')).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var nid = b.getAttribute('data-id');
+          var note = cache.filter(function (n) { return n.id === nid; })[0];
+          App.openRemoveNoteModal(nid, function () { load(); },
+                                  note ? note.photoPath : null);
+        });
+      });
+    }
+
+    load();
+  };
+
+  /* ---------- история замечаний ---------- */
+  V.historyModal = function (notes) {
+    var arr = (notes || Store.getNotes()).slice();
+
+    var body;
+    if (!arr.length) {
+      body = emptyState('Замечаний нет');
+    } else {
+      var rows = arr.map(function (n, i) {
+        var closed = n.status === 'closed' ? fmtDate(n.closedDate) : '—';
+        var by = n.status === 'closed' ? (n.closedBy || '—') : '—';
+        return '<tr><td class="num">' + (i + 1) + '</td>' +
+          '<td>' + esc(n.text) + '</td>' +
+          '<td>' + esc(n.author) + '</td>' +
+          '<td>' + esc(n.date) + '</td>' +
+          '<td>' + esc(closed) + '</td>' +
+          '<td>' + esc(by) + '</td></tr>';
+      }).join('');
+
+      body = '<div class="table-wrap"><table class="data">' +
+        '<thead><tr><th class="num">№</th><th>Замечание</th><th>Кто передал</th>' +
+        '<th>Дата передачи</th><th>Дата устранения</th><th>Кто устранил</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>';
+    }
+
+    return { title: 'История замечаний', body: body, wide: true };
+  };
+
+  /* ============================================================
+     ПОВЕРКА
+     ============================================================ */
+  V.poverka = function () {
+    var html = pageHead('Поверка приборов', 'Реестр средств измерений — ' + DB.poverka.length + ' приборов');
+
+    html += '<div class="card"><div class="card-body">' +
+      '<div class="form-row">' +
+      '<div class="form-group grow"><label class="form-label">ГРС</label>' +
+      '<select class="select" id="povGrs">' + grsOptions('', 'Все ГРС') + '</select></div>' +
+      '<div class="form-group"><label class="form-label">Реестр</label>' +
+      '<select class="select" id="povMatch">' +
+      '<option value="">Все</option>' +
+      '<option value="совпадает">Совпадает</option>' +
+      '<option value="не совпадает">Не совпадает</option>' +
+      '<option value="нет поверки">Нет поверки</option>' +
+      '<option value="не подлежит поверке">Не подлежит</option>' +
+      '</select></div>' +
+      '<div class="form-group grow"><label class="form-label">Поиск</label>' +
+      '<input type="text" class="input" id="povSearch" placeholder="Наименование, зав. номер, тип..."></div>' +
+      '</div></div></div>';
+
+    html += '<div class="card"><div class="card-head"><div class="card-title" id="povCount">—</div></div>' +
+      '<div class="card-body tight"><div id="povTable"></div></div></div>';
+    return html;
+  };
+
+  V.afterPoverka = function () {
+    var selG = document.getElementById('povGrs');
+    var selM = document.getElementById('povMatch');
+    var inp = document.getElementById('povSearch');
+
+    function draw() {
+      var g = selG.value;
+      var m = selM.value;
+      var q = inp.value.trim().toLowerCase();
+
+      var arr = DB.poverka;
+      if (g) arr = arr.filter(function (p) { return p._grs === g; });
+      if (m) arr = arr.filter(function (p) { return String(p.match || '').trim() === m; });
+      if (q) {
+        arr = arr.filter(function (p) {
+          return (p.name + ' ' + p.serial + ' ' + p.type + ' ' + p.gosreestr).toLowerCase().indexOf(q) !== -1;
+        });
+      }
+
+      document.getElementById('povCount').textContent = 'Найдено: ' + arr.length + ' из ' + DB.poverka.length;
+
+      var box = document.getElementById('povTable');
+      if (!arr.length) { box.innerHTML = emptyState('Ничего не найдено'); return; }
+
+      var limited = arr.slice(0, 300);
+      var rows = limited.map(function (p, i) {
+        var st = DataLoader.matchStatus(p.match);
+        var vs = DataLoader.validStatus(p.valid);
+        return '<tr><td class="num">' + (i + 1) + '</td>' +
+          '<td>' + esc(p.name) + '</td>' +
+          '<td class="mono">' + esc(p.serial) + '</td>' +
+          '<td>' + esc(p.type) + '</td>' +
+          '<td>' + esc(p._grs || '—') + '</td>' +
+          '<td class="mono">' + esc(p.gosreestr) + '</td>' +
+          '<td>' + esc(p.date) + '</td>' +
+          '<td><span class="tag ' + vs.cls + '">' + esc(p.valid || '—') + '</span></td>' +
+          '<td><span class="tag ' + st.cls + '">' + esc(st.label) + '</span></td>' +
+          '<td>' + (p.card ? '<a href="' + esc(p.card) + '" target="_blank">Карточка</a>' : '—') + '</td>' +
+          '</tr>';
+      }).join('');
+
+      box.innerHTML = '<div class="table-wrap"><table class="data">' +
+        '<thead><tr><th class="num">№</th><th>Наименование СИ</th><th>Зав. №</th><th>Тип</th>' +
+        '<th>ГРС</th><th>Госреестр</th><th>Дата поверки</th><th>Действительна до</th>' +
+        '<th>Реестр</th><th>Карточка</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        (arr.length > 300 ? '<div class="empty">Показаны первые 300 из ' + arr.length + '</div>' : '');
+    }
+
+    selG.addEventListener('change', draw);
+    selM.addEventListener('change', draw);
+    inp.addEventListener('input', draw);
+    draw();
+  };
+
+  /* ============================================================
+     ОКОНЧАНИЕ ПОВЕРКИ
+     ============================================================ */
+  V.expiry = function () {
+    var actions = [10, 20, 30, 60, 90].map(function (d) {
+      return '<button class="btn btn-ghost btn-sm exp-btn" data-days="' + d + '">' + d + ' дней</button>';
+    }).join('') +
+      '<button class="btn btn-ghost btn-sm exp-btn" data-days="expired">Просрочено</button>' +
+      '<button class="btn btn-ghost btn-sm exp-btn" data-days="none">Поверка отсутствует</button>';
+
+    var html = pageHead('Окончание срока поверки', 'Приборы с истекающим сроком', actions);
+    html += '<div class="card"><div class="card-head"><div class="card-title" id="expInfo">Выберите период</div></div>' +
+      '<div class="card-body tight"><div id="expTable">' + emptyState('Выберите срок') + '</div></div></div>';
+    return html;
+  };
+
+  V.afterExpiry = function () {
+    Array.prototype.slice.call(document.querySelectorAll('.exp-btn')).forEach(function (b) {
+      b.addEventListener('click', function () {
+        Array.prototype.slice.call(document.querySelectorAll('.exp-btn')).forEach(function (x) {
+          x.classList.remove('btn-primary');
+          x.classList.add('btn-ghost');
+        });
+        b.classList.remove('btn-ghost');
+        b.classList.add('btn-primary');
+        drawExpiry(b.getAttribute('data-days'));
+      });
+    });
+  };
+
+  function drawExpiry(mode) {
+    var arr = [];
+    var info = '';
+
+    if (mode === 'expired') {
+      arr = DB.poverka.filter(function (p) { return DataLoader.daysLeft(p.valid) !== null && DataLoader.daysLeft(p.valid) < 0; });
+      info = 'Просрочено: ' + arr.length;
+    } else if (mode === 'none') {
+      arr = DB.poverka.filter(function (p) { return String(p.match || '').trim() === 'нет поверки'; });
+      info = 'Поверка отсутствует: ' + arr.length;
+    } else {
+      var days = parseInt(mode, 10);
+      arr = DB.poverka.filter(function (p) {
+        var n = DataLoader.daysLeft(p.valid);
+        return n !== null && n >= 0 && n <= days;
+      });
+      info = 'До ' + days + ' дней: ' + arr.length;
+    }
+
+    document.getElementById('expInfo').textContent = info;
+
+    var box = document.getElementById('expTable');
+    if (!arr.length) { box.innerHTML = emptyState('Приборов нет'); return; }
+
+    arr.sort(function (a, b) {
+      var da = DataLoader.parseDate(a.valid), db = DataLoader.parseDate(b.valid);
+      if (!da) return 1; if (!db) return -1;
+      return da - db;
+    });
+
+    var rows = arr.map(function (p, i) {
+      var n = DataLoader.daysLeft(p.valid);
+      var cls = n === null ? 'tag-grey' : (n < 0 ? 'tag-red' : (n <= 60 ? 'tag-orange' : 'tag-green'));
+      var txt = n === null ? '—' : (n < 0 ? n + ' дн.' : '+ ' + n + ' дн.');
+      return '<tr><td class="num">' + (i + 1) + '</td>' +
+        '<td>' + esc(p.name) + '</td>' +
+        '<td class="mono">' + esc(p.serial) + '</td>' +
+        '<td>' + esc(p.type) + '</td>' +
+        '<td>' + esc(p._grs || '—') + '</td>' +
+        '<td>' + esc(p.valid || '—') + '</td>' +
+        '<td><span class="tag ' + cls + '">' + esc(txt) + '</span></td>' +
+        '</tr>';
+    }).join('');
+
+    box.innerHTML = '<div class="table-wrap"><table class="data">' +
+      '<thead><tr><th class="num">№</th><th>Наименование СИ</th><th>Зав. №</th><th>Тип</th>' +
+      '<th>ГРС</th><th>Действительна до</th><th>Осталось</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>';
+  }
+
+  /* ============================================================
+     СИ НА ГРС + QR
+     ============================================================ */
+  V.si = function (params) {
+    var grs = (params && params.grs) || '';
+
+    var actions = '';
+    if (Auth.canQR()) {
+      actions = '<button class="btn btn-accent" id="siQRPrint" disabled>Печать QR кодов</button>';
+    }
+
+    var html = pageHead('СИ на ГРС', 'Приборы, установленные на выбранной ГРС', actions);
+
+    html += '<div class="card"><div class="card-body">' +
+      '<div class="form-row">' +
+      '<div class="form-group grow"><label class="form-label">Выберите ГРС</label>' +
+      '<select class="select" id="siGrs"><option value="">— выберите —</option>' +
+      grsOptions(grs) + '</select></div>' +
+      '<div class="form-group grow"><label class="form-label">Поиск</label>' +
+      '<input type="text" class="input" id="siSearch" placeholder="Наименование, зав. номер..."></div>' +
+      '</div></div></div>';
+
+    html += '<div class="card"><div class="card-head">' +
+      '<div class="card-title" id="siCount">Выберите ГРС</div>' +
+      '<div id="siSelected" style="font-size:12px;color:var(--grey-500)"></div>' +
+      '</div><div class="card-body tight"><div id="siTable"></div></div></div>';
+
+    html += '<div id="siQRBox"></div>';
+    return html;
+  };
+
+  V.afterSi = function (params) {
+    var sel = document.getElementById('siGrs');
+    var search = document.getElementById('siSearch');
+    var printBtn = document.getElementById('siQRPrint');
+    var selected = {};
+
+    function draw() {
+      var g = sel.value;
+      var q = (search.value || '').trim().toLowerCase();
+
+      if (!g) {
+        document.getElementById('siTable').innerHTML = emptyState('Выберите ГРС');
+        document.getElementById('siCount').textContent = 'Выберите ГРС';
+        if (printBtn) printBtn.disabled = true;
+        return;
+      }
+
+      var arr = DataLoader.devicesOfGrs(g);
+      if (q) {
+        arr = arr.filter(function (p) {
+          return (p.name + ' ' + p.serial + ' ' + p.type).toLowerCase().indexOf(q) !== -1;
+        });
+      }
+
+      document.getElementById('siCount').textContent = 'Приборов: ' + arr.length;
+
+      if (!arr.length) {
+        document.getElementById('siTable').innerHTML = emptyState('Приборов не найдено');
+        if (printBtn) printBtn.disabled = true;
+        return;
+      }
+
+      var canQR = Auth.canQR();
+      var rows = arr.map(function (p, i) {
+        var vs = DataLoader.validStatus(p.valid);
+        var id = String(p.id || p.serial || '').trim();
+        var chk = canQR
+          ? '<td class="chk"><input type="checkbox" class="si-chk" data-id="' + esc(id) + '"></td>'
+          : '<td class="chk"></td>';
+
+        var qrBtn = canQR && id
+          ? '<button class="btn btn-xs btn-ghost si-qr-one" data-id="' + esc(id) + '">QR</button>'
+          : '—';
+
+        return '<tr data-id="' + esc(id) + '">' + chk +
+          '<td class="num">' + (i + 1) + '</td>' +
+          '<td>' + esc(p.name) + '</td>' +
+          '<td class="mono">' + esc(p.serial) + '</td>' +
+          '<td>' + esc(p.type) + '</td>' +
+          '<td class="mono">' + esc(p.gosreestr) + '</td>' +
+          '<td>' + esc(p.date) + '</td>' +
+          '<td><span class="tag ' + vs.cls + '">' + esc(p.valid || '—') + '</span></td>' +
+          '<td class="mono">' + esc(p.cert) + '</td>' +
+          '<td>' + (p.card ? '<a href="' + esc(p.card) + '" target="_blank">Карточка</a>' : '—') + '</td>' +
+          '<td>' + qrBtn + '</td>' +
+          '</tr>';
+      }).join('');
+
+      var head = '<tr><th class="chk"></th><th class="num">№</th><th>Наименование СИ</th><th>Зав. №</th>' +
+        '<th>Тип СИ</th><th>Госреестр</th><th>Дата поверки</th><th>Действительна до</th>' +
+        '<th>Свидетельство</th><th>Карточка</th><th>QR</th></tr>';
+
+      document.getElementById('siTable').innerHTML =
+        '<div class="table-wrap"><table class="data"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>';
+
+      // обработчики
+      Array.prototype.slice.call(document.querySelectorAll('.si-chk')).forEach(function (c) {
+        c.addEventListener('change', function () {
+          var id = c.getAttribute('data-id');
+          var tr = c.closest('tr');
+          if (c.checked) { selected[id] = true; if (tr) tr.classList.add('checked'); }
+          else { delete selected[id]; if (tr) tr.classList.remove('checked'); }
+          updateSelected();
+        });
+      });
+
+      Array.prototype.slice.call(document.querySelectorAll('.si-qr-one')).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-id');
+          var dev = DataLoader.findDevice(id);
+          if (dev) App.openQRModal([dev]);
+        });
+      });
+
+      function updateSelected() {
+        var n = Object.keys(selected).length;
+        var info = document.getElementById('siSelected');
+        if (info) info.textContent = n ? 'Отмечено: ' + n : '';
+        if (printBtn) printBtn.disabled = n === 0;
+      }
+
+      if (printBtn) {
+        printBtn.onclick = function () {
+          var ids = Object.keys(selected);
+          if (!ids.length) return App.toast('Отметьте приборы', 'error');
+          var devs = ids.map(function (id) { return DataLoader.findDevice(id); }).filter(Boolean);
+          App.openQRModal(devs, true);
+        };
+      }
+
+      updateSelected();
+    }
+
+    sel.addEventListener('change', function () {
+      selected = {};
+      draw();
+    });
+    search.addEventListener('input', draw);
+
+    if (sel.value) draw();
+  };
+
+  /* ---------- URL карточки прибора ---------- */
+  var BASE_URL = 'https://111mishanya111.github.io/GRS/';
+
+  function deviceUrl(id) {
+    return BASE_URL + '#/si/' + encodeURIComponent(id);
+  }
+
+  /* ---------- QR-модал ---------- */
+  V.qrModal = function (devices, forPrint) {
+    var items = devices.map(function (d) {
+      var id = String(d.id || d.serial || '').trim();
+      var url = deviceUrl(id);
+      var qr = QRCodeGen.generate(url, 'M');
+      var svg = qr ? QRCodeGen.toSVG(qr, { scale: 3, margin: 2 }) : '';
+      return '<div class="qr-item">' + svg +
+        '<div class="qr-caption">' +
+        '<strong>' + esc(d.type || '—') + '</strong>' +
+        '<span class="qr-serial">' + esc(d.serial || id) + '</span><br>' +
+        esc(d.gosreestr || '') +
+        '</div></div>';
+    }).join('');
+
+    var body = '<div class="qr-grid">' + items + '</div>';
+    return {
+      title: forPrint ? 'Печать QR кодов (' + devices.length + ')' : 'QR-код прибора',
+      body: body,
+      wide: true,
+      footer: forPrint
+        ? '<button class="btn btn-ghost" id="qrCancel">Отмена</button>' +
+          '<button class="btn btn-primary" id="qrDoPrint">Печать</button>'
+        : '<button class="btn btn-ghost" id="qrCancel">Закрыть</button>',
+      after: function () {
+        var cancel = document.getElementById('qrCancel');
+        if (cancel) cancel.addEventListener('click', App.closeModal);
+        var pr = document.getElementById('qrDoPrint');
+        if (pr) pr.addEventListener('click', function () { window.print(); });
+      }
+    };
+  };
+
+  /* ============================================================
+     КАРТОЧКА ПРИБОРА (по QR)
+     ============================================================ */
+  V.siCard = function (id) {
+    var d = DataLoader.findDevice(id);
+    if (!d) {
+      return '<div class="si-card"><div class="si-body" style="text-align:center;padding:50px 20px">' +
+        '<div class="empty-icon">⌕</div>' +
+        '<h2 style="color:var(--blue-dark);margin:10px 0">Прибор не найден</h2>' +
+        '<p style="color:var(--grey-500)">Идентификатор: <strong>' + esc(id) + '</strong></p>' +
+        '<p style="margin-top:18px"><button class="btn btn-primary" data-goto="home">На главную</button></p>' +
+        '</div></div>';
+    }
+
+    var vs = DataLoader.validStatus(d.valid);
+    var ms = DataLoader.matchStatus(d.match);
+
+    var rows = [
+      ['Заводской номер', d.serial],
+      ['Тип СИ', d.type],
+      ['Номер в Госреестре', d.gosreestr],
+      ['ГРС', d._grs || '—'],
+      ['Объект установки', d.object],
+      ['Дата поверки', d.date],
+      ['Действительна до', d.valid],
+      ['Номер свидетельства', d.cert],
+      ['Поверитель', d.verifier],
+      ['Владелец', d.owner],
+      ['Реестр', ms.label]
+    ].filter(function (r) { return r[1]; }).map(function (r) {
+      return '<div class="si-row"><div class="si-label">' + esc(r[0]) + '</div>' +
+        '<div class="si-value">' + esc(r[1]) + '</div></div>';
+    }).join('');
+
+    var statusRow = '<div class="si-row"><div class="si-label">Статус</div>' +
+      '<div class="si-value"><span class="tag ' + vs.cls + '">' + esc(vs.label) + '</span></div></div>';
+
+    var cardLink = d.card
+      ? '<div class="si-row"><div class="si-label">Карточка ФГИС</div>' +
+        '<div class="si-value"><a href="' + esc(d.card) + '" target="_blank">Открыть карточку</a></div></div>'
+      : '';
+
+    return '<div class="si-card">' +
+      '<div class="si-head">' +
+      '<h2>' + esc(d.name) + '</h2>' +
+      '<div class="si-type">' + esc(d.type || '') + '</div>' +
+      '</div>' +
+      '<div class="si-body">' + rows + statusRow + cardLink + '</div>' +
+      '<div class="si-footer">Березанское ЛПУМГ · данные обновлены ' +
+      esc(DB.meta.built || '') + '</div>' +
+      '</div>' +
+      '<div style="text-align:center;margin-top:18px">' +
+      '<button class="btn btn-ghost" data-goto="home">На главную</button>' +
+      '</div>';
+  };
+
+  /* ============================================================
+     ПАРОЛИ (Admin)
+     ============================================================ */
+  V.passwords = function () {
+    if (!Auth.isAdmin()) {
+      return pageHead('Пароли и доступы', '') + emptyState('Доступ только для администратора');
+    }
+
+    var pw = Store.getPasswords();
+
+    var roles = [
+      ['Admin', 'Администратор', 'Полный доступ: все разделы, включая поверку и редактирование'],
+      ['User', 'Пользователь', 'Техническое обслуживание, Документация, Привязка сканов, Замечания'],
+      ['Operator', 'Оператор', 'Документация, Замечания (без снятия замечаний)'],
+      ['RemoveNote', 'Снятие замечаний', 'Пароль для снятия замечания']
+    ];
+
+    var rows = roles.map(function (r) {
+      return '<tr>' +
+        '<td><strong>' + esc(r[1]) + '</strong></td>' +
+        '<td><input type="text" class="input pwd-input" data-role="' + esc(r[0]) + '" value="' + esc(pw[r[0]]) + '"></td>' +
+        '<td style="font-size:11.5px;color:var(--grey-500)">' + esc(r[2]) + '</td>' +
+        '</tr>';
+    }).join('');
+
+    var html = pageHead('Пароли и доступы', 'Изменение паролей ролей');
+
+    html += '<div class="card"><div class="card-body tight">' +
+      '<div class="table-wrap"><table class="data">' +
+      '<thead><tr><th>Роль</th><th>Пароль</th><th>Что доступно</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div></div></div>';
+
+    html += '<div class="card"><div class="card-body">' +
+      '<div class="page-actions">' +
+      '<button class="btn btn-primary" id="pwdSave">Сохранить пароли</button>' +
+      '<button class="btn btn-ghost" id="pwdReset">Сбросить на заводские</button>' +
+      '<button class="btn btn-ghost" id="pwdExport">Экспорт данных</button>' +
+      '<button class="btn btn-ghost" id="pwdImport">Импорт данных</button>' +
+      '</div></div></div>';
+
+    // Supabase
+    var sbUrl = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.url) || '';
+    var sbKey = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.key) || '';
+    var sbOk = Api.configured();
+
+    html += '<div class="card"><div class="card-head">' +
+      '<div class="card-title">Облачная база (Supabase)</div>' +
+      '<span class="tag ' + (sbOk ? 'tag-green' : 'tag-red') + '">' +
+      (sbOk ? 'подключено' : 'не настроено') + '</span>' +
+      '</div>' +
+      '<div class="card-body">' +
+      '<p style="font-size:12.5px;color:var(--grey-700);margin-bottom:14px;line-height:1.6">' +
+      'Замечания, фото и записи ТО хранятся в облаке и видны всем пользователям. ' +
+      'Ключ доступа публичный (publishable) — так и задумано, доступ ограничивается правилами на сервере.' +
+      '</p>' +
+      '<div class="form-row">' +
+      '<div class="form-group grow"><label class="form-label">Project URL</label>' +
+      '<input type="text" class="input" value="' + esc(sbUrl) + '" readonly ' +
+      'style="background:var(--grey-100);color:var(--grey-500)"></div>' +
+      '</div>' +
+      '<div class="form-row">' +
+      '<div class="form-group grow"><label class="form-label">Publishable key</label>' +
+      '<input type="text" class="input" value="' + esc(sbKey) + '" readonly ' +
+      'style="background:var(--grey-100);color:var(--grey-500)"></div>' +
+      '</div>' +
+      '<div class="page-actions">' +
+      '<button class="btn btn-primary btn-sm" id="sbTest">Проверить подключение</button>' +
+      '</div>' +
+      '<div id="sbStatus" style="margin-top:10px;font-size:12px"></div>' +
+      '</div></div>';
+
+    html += '<div class="card"><div class="card-body" style="font-size:12px;color:var(--grey-500)">' +
+      'Пароли ролей сохраняются в браузере и действуют на этом устройстве. ' +
+      'Замечания, фото и записи ТО хранятся в облаке.' +
+      '</div></div>';
+
+    return html;
+  };
+
+  V.afterPasswords = function () {
+    var save = document.getElementById('pwdSave');
+    if (save) {
+      save.addEventListener('click', function () {
+        Array.prototype.slice.call(document.querySelectorAll('.pwd-input')).forEach(function (inp) {
+          Store.setPassword(inp.getAttribute('data-role'), inp.value.trim());
+        });
+        App.toast('Пароли сохранены', 'success');
+      });
+    }
+
+    var reset = document.getElementById('pwdReset');
+    if (reset) {
+      reset.addEventListener('click', function () {
+        if (!confirm('Сбросить все пароли на заводские?')) return;
+        Store.resetPasswords();
+        App.toast('Пароли сброшены', 'success');
+        App.render();
+      });
+    }
+
+    var exp = document.getElementById('pwdExport');
+    if (exp) {
+      exp.addEventListener('click', function () {
+        var data = Store.exportAll();
+        var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'ЛПУМГ_данные_' + new Date().toISOString().slice(0, 10) + '.json';
+        a.click();
+        App.toast('Экспортировано', 'success');
+      });
+    }
+
+    var imp = document.getElementById('pwdImport');
+    if (imp) {
+      imp.addEventListener('click', function () {
+        var inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = '.json';
+        inp.onchange = function () {
+          var file = inp.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            try {
+              var obj = JSON.parse(reader.result);
+              Store.importAll(obj);
+              App.toast('Импортировано', 'success');
+              App.render();
+            } catch (e) {
+              App.toast('Ошибка чтения файла', 'error');
+            }
+          };
+          reader.readAsText(file);
+        };
+        inp.click();
+      });
+    }
+
+    var sbTest = document.getElementById('sbTest');
+    if (sbTest) {
+      sbTest.addEventListener('click', function () {
+        var st = document.getElementById('sbStatus');
+        st.innerHTML = '<span style="color:var(--grey-500)">Проверка…</span>';
+        Api.loadConfig();
+        Api.test().then(function (res) {
+          if (res.ok) {
+            st.innerHTML = '<span class="tag tag-green">Подключение работает</span>';
+            App.toast('Подключение работает', 'success');
+          } else {
+            st.innerHTML = '<span class="tag tag-red">Ошибка</span> ' +
+              '<span style="color:var(--red)">' + esc(res.error || '') + '</span>';
+          }
+        });
+      });
+    }
+  };
+
+  global.Views = V;
+})(window);

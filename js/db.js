@@ -1,0 +1,327 @@
+/* ============================================================
+   Синхронизация с Supabase
+   Работает через REST API (fetch) — без внешних библиотек.
+   Если ключи не заданы — приложение работает на localStorage.
+   ============================================================ */
+(function (global) {
+  'use strict';
+
+  var cfg = {
+    url: '',
+    key: '',
+    bucket: 'photos'
+  };
+
+  function loadConfig() {
+    // URL и ключ — из config.js (публичные)
+    if (global.SUPABASE_CONFIG) {
+      if (global.SUPABASE_CONFIG.url) {
+        cfg.url = String(global.SUPABASE_CONFIG.url).replace(/\/+$/, '');
+      }
+      if (global.SUPABASE_CONFIG.key) {
+        cfg.key = String(global.SUPABASE_CONFIG.key).trim();
+      }
+      if (global.SUPABASE_CONFIG.bucket) {
+        cfg.bucket = global.SUPABASE_CONFIG.bucket;
+      }
+    }
+    // переопределение из localStorage (если админ ввёл другой ключ)
+    var saved = Store.getSupabase();
+    if (saved) {
+      if (saved.url) cfg.url = String(saved.url).replace(/\/+$/, '');
+      if (saved.key) cfg.key = String(saved.key).trim();
+    }
+    return cfg;
+  }
+
+  function configured() {
+    return !!(cfg.url && cfg.key);
+  }
+
+  /* ---------- базовый запрос ---------- */
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = {
+      'apikey': cfg.key,
+      'Authorization': 'Bearer ' + cfg.key
+    };
+    if (opts.body && !(opts.body instanceof FormData)) {
+      headers['Content-Type'] = 'application/json';
+      headers['Prefer'] = opts.prefer || 'return=representation';
+    }
+    if (opts.headers) {
+      Object.keys(opts.headers).forEach(function (k) { headers[k] = opts.headers[k]; });
+    }
+
+    return fetch(cfg.url + path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body
+    }).then(function (r) {
+      if (!r.ok) {
+        return r.text().then(function (t) {
+          throw new Error('Supabase ' + r.status + ': ' + t.slice(0, 200));
+        });
+      }
+      var ct = r.headers.get('content-type') || '';
+      if (ct.indexOf('application/json') === -1) return null;
+      return r.json();
+    });
+  }
+
+  /* ============================================================
+     ЗАМЕЧАНИЯ
+     ============================================================ */
+  var Notes = {
+    list: function () {
+      if (!configured()) return Promise.resolve(Store.getNotes());
+      return api('/rest/v1/notes?select=*&order=created_at.desc')
+        .then(function (rows) {
+          return (rows || []).map(fromDb);
+        });
+    },
+
+    add: function (note) {
+      if (!configured()) {
+        var saved = Store.addNote(note);
+        return Promise.resolve(saved);
+      }
+      var row = {
+        grs: note.grs,
+        note_date: note.date || new Date().toISOString().slice(0, 10),
+        text: note.text,
+        author: note.author,
+        photo_path: note.photoPath || null,
+        status: 'open'
+      };
+      return api('/rest/v1/notes', { method: 'POST', body: JSON.stringify(row) })
+        .then(function (rows) { return fromDb(rows[0]); });
+    },
+
+    close: function (id, closedBy, photoPath) {
+      if (!configured()) {
+        return Promise.resolve(Store.updateNote(id, {
+          status: 'closed',
+          closedDate: new Date().toISOString(),
+          closedBy: closedBy
+        }));
+      }
+      return api('/rest/v1/notes?id=eq.' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: 'closed',
+          closed_date: new Date().toISOString(),
+          closed_by: closedBy,
+          photo_path: null
+        })
+      }).then(function (rows) {
+        // фото удаляем после успешного снятия — история остаётся текстовой
+        if (photoPath) {
+          Photos.remove(photoPath).catch(function (e) {
+            console.warn('фото не удалено:', e.message);
+          });
+        }
+        return rows && rows[0] ? fromDb(rows[0]) : null;
+      });
+    },
+
+    remove: function (id) {
+      if (!configured()) return Promise.resolve(Store.deleteNote(id));
+      return api('/rest/v1/notes?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    }
+  };
+
+  function fromDb(r) {
+    return {
+      id: r.id,
+      grs: r.grs,
+      date: r.note_date,
+      text: r.text,
+      author: r.author,
+      photoPath: r.photo_path,
+      photo: r.photo_path ? photoUrl(r.photo_path) : '',
+      status: r.status,
+      closedDate: r.closed_date,
+      closedBy: r.closed_by,
+      created: r.created_at
+    };
+  }
+
+  /* ============================================================
+     ФОТО
+     ============================================================ */
+  function photoUrl(path) {
+    if (!path) return '';
+    if (/^https?:\/\//i.test(path)) return path;
+    if (!configured()) return '';
+    return cfg.url + '/storage/v1/object/public/' + cfg.bucket + '/' + encodePath(path);
+  }
+
+  /* Кодирует путь посегментно: слэши остаются слэшами,
+     кириллица и пробелы — в %XX. */
+  function encodePath(path) {
+    return String(path).split('/').map(function (seg) {
+      return encodeURIComponent(seg);
+    }).join('/');
+  }
+
+  /* Транслитерация — чтобы имена папок были ASCII и не ломали URL. */
+  var TRANSLIT = {
+    'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z',
+    'и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r',
+    'с':'s','т':'t','у':'u','ф':'f','х':'h','ц':'c','ч':'ch','ш':'sh','щ':'sch',
+    'ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya',
+    'А':'A','Б':'B','В':'V','Г':'G','Д':'D','Е':'E','Ё':'E','Ж':'Zh','З':'Z',
+    'И':'I','Й':'Y','К':'K','Л':'L','М':'M','Н':'N','О':'O','П':'P','Р':'R',
+    'С':'S','Т':'T','У':'U','Ф':'F','Х':'H','Ц':'C','Ч':'Ch','Ш':'Sh','Щ':'Sch',
+    'Ъ':'','Ы':'Y','Ь':'','Э':'E','Ю':'Yu','Я':'Ya'
+  };
+
+  function slugify(str) {
+    var s = String(str || '');
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      out += (TRANSLIT[ch] !== undefined ? TRANSLIT[ch] : ch);
+    }
+    out = out.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/_+/g, '_');
+    out = out.replace(/^_|_$/g, '');
+    return out || 'obshie';
+  }
+
+  var Photos = {
+    upload: function (file, grs) {
+      if (!configured()) {
+        return Promise.reject(new Error('Supabase не настроен'));
+      }
+      var ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+      if (!/^(jpg|jpeg|png|webp|gif|bmp|heic)$/.test(ext)) ext = 'jpg';
+
+      var folder = slugify(grs);
+      var name = Date.now() + '_' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+      var path = folder + '/' + name;
+
+      var fd = new FormData();
+      fd.append('file', file);
+
+      return fetch(cfg.url + '/storage/v1/object/' + cfg.bucket + '/' + encodePath(path), {
+        method: 'POST',
+        headers: {
+          'apikey': cfg.key,
+          'Authorization': 'Bearer ' + cfg.key,
+          'x-upsert': 'false'
+        },
+        body: fd
+      }).then(function (r) {
+        if (!r.ok) {
+          return r.text().then(function (t) {
+            throw new Error('Загрузка фото: ' + r.status + ' ' + t.slice(0, 150));
+          });
+        }
+        return { path: path, url: photoUrl(path) };
+      });
+    },
+
+    remove: function (path) {
+      if (!configured() || !path) return Promise.resolve(true);
+      if (/^https?:\/\//i.test(path)) {
+        var m = path.split('/object/public/' + cfg.bucket + '/');
+        if (m.length < 2) return Promise.resolve(true);
+        path = decodeURIComponent(m[1]);
+      }
+      return fetch(cfg.url + '/storage/v1/object/' + cfg.bucket + '/' + encodePath(path), {
+        method: 'DELETE',
+        headers: {
+          'apikey': cfg.key,
+          'Authorization': 'Bearer ' + cfg.key
+        }
+      }).then(function (r) { return r.ok; });
+    }
+  };
+
+  /* ============================================================
+     ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ
+     ============================================================ */
+  var TO = {
+    list: function () {
+      if (!configured()) return Promise.resolve(Store.getTO());
+      return api('/rest/v1/to_records?select=*&order=work_date.desc')
+        .then(function (rows) {
+          return (rows || []).map(function (r) {
+            return {
+              id: r.id,
+              grs: r.grs,
+              system: r.system,
+              date: r.work_date,
+              who: r.who,
+              operator: r.operator,
+              note: r.note,
+              created: r.created_at
+            };
+          });
+        });
+    },
+
+    add: function (rec) {
+      if (!configured()) return Promise.resolve(Store.addTO(rec));
+      return api('/rest/v1/to_records', {
+        method: 'POST',
+        body: JSON.stringify({
+          grs: rec.grs,
+          system: rec.system,
+          work_date: rec.date || new Date().toISOString().slice(0, 10),
+          who: rec.who,
+          operator: rec.operator || null,
+          note: rec.note || null
+        })
+      }).then(function (rows) { return rows && rows[0]; });
+    }
+  };
+
+  /* ============================================================
+     ПРИВЯЗКА
+     ============================================================ */
+  var Bindings = {
+    list: function () {
+      if (!configured()) return Promise.resolve(Store.getBindings());
+      return api('/rest/v1/bindings?select=*')
+        .then(function (rows) {
+          return (rows || []).map(function (r) {
+            return { id: r.id, grs: r.grs, file: r.file_name, added: r.created_at };
+          });
+        });
+    },
+
+    add: function (grs, file) {
+      if (!configured()) return Promise.resolve(Store.addBinding(grs, file));
+      return api('/rest/v1/bindings', {
+        method: 'POST',
+        body: JSON.stringify({ grs: grs, file_name: file })
+      }).then(function () { return true; })
+        .catch(function () { return false; });
+    }
+  };
+
+  /* ============================================================
+     ПРОВЕРКА ПОДКЛЮЧЕНИЯ
+     ============================================================ */
+  function test() {
+    if (!configured()) {
+      return Promise.resolve({ ok: false, error: 'Ключи не заданы' });
+    }
+    return api('/rest/v1/notes?select=id&limit=1')
+      .then(function () { return { ok: true }; })
+      .catch(function (e) { return { ok: false, error: e.message }; });
+  }
+
+  global.Api = {
+    loadConfig: loadConfig,
+    configured: configured,
+    test: test,
+    notes: Notes,
+    photos: Photos,
+    to: TO,
+    bindings: Bindings,
+    photoUrl: photoUrl
+  };
+})(window);
