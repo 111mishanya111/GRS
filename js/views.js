@@ -802,7 +802,9 @@
       var rows = limited.map(function (p, i) {
         var st = DataLoader.matchStatus(p.match);
         var vs = DataLoader.validStatus(p.valid);
-        return '<tr><td class="num">' + (i + 1) + '</td>' +
+        var id = String(p.id || p.serial || '').trim();
+        return '<tr data-id="' + esc(id) + '" title="Двойной клик — карточка прибора">' +
+          '<td class="num">' + (i + 1) + '</td>' +
           '<td>' + esc(p.name) + '</td>' +
           '<td class="mono">' + esc(p.serial) + '</td>' +
           '<td>' + esc(p.type) + '</td>' +
@@ -812,7 +814,8 @@
           '<td><span class="tag ' + vs.cls + '">' + esc(p.valid || '—') + '</span></td>' +
           '<td><span class="tag ' + st.cls + '">' + esc(st.label) + '</span></td>' +
           '<td>' + (p.card && /^https?:/i.test(p.card)
-            ? '<a href="' + esc(p.card) + '" target="_blank" rel="noopener">Аршин ↗</a>'
+            ? '<a href="' + esc(p.card) + '" target="_blank" rel="noopener" ' +
+              'onclick="event.stopPropagation()">Аршин ↗</a>'
             : '—') + '</td>' +
           '</tr>';
       }).join('');
@@ -820,8 +823,18 @@
       box.innerHTML = '<div class="table-wrap"><table class="data">' +
         '<thead><tr><th class="num">№</th><th>Наименование СИ</th><th>Зав. №</th><th>Тип</th>' +
         '<th>ГРС</th><th>Госреестр</th><th>Дата поверки</th><th>Действительна до</th>' +
-        '<th>Реестр</th><th>Карточка</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '<th>Реестр</th><th>Аршин</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
         (arr.length > 300 ? '<div class="empty">Показаны первые 300 из ' + arr.length + '</div>' : '');
+
+      // двойной клик по строке — карточка прибора (с поверкой, не ФГИС)
+      Array.prototype.slice.call(box.querySelectorAll('tbody tr')).forEach(function (tr) {
+        tr.style.cursor = 'pointer';
+        tr.addEventListener('dblclick', function () {
+          var id = tr.getAttribute('data-id');
+          var dev = DataLoader.findDevice(id);
+          if (dev) App.openDeviceCard(dev.id);
+        });
+      });
     }
 
     selG.addEventListener('change', draw);
