@@ -1050,6 +1050,27 @@
     }).join('');
 
     var body = '<div class="qr-grid' + (forPrint ? ' qr-print' : '') + '">' + items + '</div>';
+
+    if (forPrint) {
+      var opts = [
+        { n: 3, label: '3 в ряд — 9 шт на лист, самые крупные' },
+        { n: 4, label: '4 в ряд — 15 шт на лист, крупные' },
+        { n: 5, label: '5 в ряд — 20 шт на лист, средние' },
+        { n: 6, label: '6 в ряд — 30 шт на лист, мелкие' }
+      ];
+      var sel = '<div class="qr-density">' +
+        '<label class="form-label" style="margin-bottom:6px">Сколько QR в ряд</label>' +
+        '<select class="select" id="qrDensity">' +
+        opts.map(function (o) {
+          return '<option value="' + o.n + '"' + (o.n === 4 ? ' selected' : '') + '>' +
+            o.label + '</option>';
+        }).join('') +
+        '</select>' +
+        '<div class="qr-hint" id="qrHint"></div>' +
+        '</div>';
+      body = sel + body;
+    }
+
     return {
       title: forPrint ? 'Печать QR кодов (' + devices.length + ')' : 'QR-код прибора',
       body: body,
@@ -1061,6 +1082,31 @@
       after: function () {
         var cancel = document.getElementById('qrCancel');
         if (cancel) cancel.addEventListener('click', App.closeModal);
+
+        var sel = document.getElementById('qrDensity');
+        var grid = document.querySelector('.qr-grid');
+
+        function applyDensity(n) {
+          if (!grid) return;
+          grid.className = 'qr-grid qr-print qr-cols-' + n;
+          var hint = document.getElementById('qrHint');
+          if (hint) {
+            var perPage = { 3: 9, 4: 15, 5: 20, 6: 30 }[n] || 15;
+            var total = devices.length;
+            var pages = Math.ceil(total / perPage);
+            hint.innerHTML = 'Поместится <strong>' + perPage + '</strong> на лист · ' +
+              'всего ' + total + ' → <strong>' + pages + '</strong> ' +
+              (pages === 1 ? 'страница' : pages < 5 ? 'страницы' : 'страниц');
+          }
+        }
+
+        if (sel) {
+          applyDensity(parseInt(sel.value, 10));
+          sel.addEventListener('change', function () {
+            applyDensity(parseInt(sel.value, 10));
+          });
+        }
+
         var pr = document.getElementById('qrDoPrint');
         if (pr) pr.addEventListener('click', function () { window.print(); });
       }

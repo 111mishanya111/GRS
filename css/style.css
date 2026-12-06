@@ -731,6 +731,28 @@ table.data a:hover { text-decoration: underline; }
   font-family: ui-monospace, Consolas, monospace;
 }
 
+/* выбор плотности печати */
+.qr-density {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  background: var(--blue-light);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--grey-200);
+}
+
+.qr-density .select {
+  max-width: 420px;
+  background: var(--white);
+}
+
+.qr-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--grey-700);
+}
+
+.qr-hint strong { color: var(--blue-dark); }
+
 /* карточка прибора */
 .si-card {
   max-width: 560px;
@@ -852,12 +874,18 @@ table.data a:hover { text-decoration: underline; }
     max-height: none !important;
   }
 
-  /* 3 QR в ряд — модуль ~1.6 мм, надёжно сканируется */
+  /* 3 QR в ряд — модуль ~1.7 мм, надёжно сканируется */
   .qr-grid,
   .qr-grid.qr-print {
     grid-template-columns: repeat(3, 1fr) !important;
     gap: 4mm !important;
   }
+
+  .qr-grid.qr-print.qr-cols-4 { grid-template-columns: repeat(4, 1fr) !important; gap: 3mm !important; }
+  .qr-grid.qr-print.qr-cols-5 { grid-template-columns: repeat(5, 1fr) !important; gap: 2mm !important; }
+  .qr-grid.qr-print.qr-cols-6 { grid-template-columns: repeat(6, 1fr) !important; gap: 1.5mm !important; }
+
+  .qr-density { display: none !important; }
 
   .qr-item {
     border: none !important;
@@ -873,10 +901,21 @@ table.data a:hover { text-decoration: underline; }
     background: #fff !important;
   }
 
-  .qr-caption { margin-top: 1.5mm; font-size: 7.5pt; }
-  .qr-caption strong { font-size: 7.5pt; }
-  .qr-caption .qr-serial { font-size: 9pt; }
-  .qr-url { font-size: 5.5pt; margin-top: 0.8mm; }
+  /* подпись: тип и заводской номер — крупнее */
+  .qr-caption { margin-top: 1.2mm; font-size: 8pt; line-height: 1.25; }
+  .qr-caption strong { font-size: 8pt; font-weight: 700; display: block; }
+  .qr-caption .qr-serial { font-size: 9.5pt; font-weight: 700; display: block; }
+  .qr-url { font-size: 5pt; margin-top: 0.5mm; }
+
+  .qr-cols-5 .qr-caption { font-size: 7pt; }
+  .qr-cols-5 .qr-caption strong { font-size: 7pt; }
+  .qr-cols-5 .qr-caption .qr-serial { font-size: 8pt; }
+  .qr-cols-5 .qr-url { display: none; }
+
+  .qr-cols-6 .qr-caption { font-size: 6pt; }
+  .qr-cols-6 .qr-caption strong { font-size: 6pt; }
+  .qr-cols-6 .qr-caption .qr-serial { font-size: 7pt; }
+  .qr-cols-6 .qr-url { display: none; }
 
   table.data thead th {
     background: #004C97 !important;
