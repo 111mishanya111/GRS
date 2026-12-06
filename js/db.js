@@ -303,6 +303,17 @@
         body: JSON.stringify({ grs: grs, file_name: file })
       }).then(function () { return true; })
         .catch(function () { return false; });
+    },
+
+    remove: function (grs, file) {
+      if (!configured()) {
+        return Promise.resolve(Store.removeBinding(grs, file));
+      }
+      return api('/rest/v1/bindings?grs=eq.' + encodeURIComponent(grs) +
+                 '&file_name=eq.' + encodeURIComponent(file), {
+        method: 'DELETE'
+      }).then(function () { return true; })
+        .catch(function () { return false; });
     }
   };
 

@@ -660,9 +660,11 @@
       App.go('si', { grs: g });
     });
 
-    // сначала подтягиваем манифест синхронизированных файлов,
+    // сначала подтягиваем манифест и привязки,
     // чтобы ссылки вели на актуальные версии из Storage
-    loadManifest().then(function () {
+    Promise.all([loadManifest(), loadBindings()]).then(function () {
+      if (sel.value) drawDocs(sel.value);
+    }).catch(function () {
       if (sel.value) drawDocs(sel.value);
     });
   };
@@ -736,48 +738,17 @@
 
     var h = '';
 
-    // документы ГРС
-    h += '<div class="card"><div class="card-head"><div class="card-title">Документы ГРС</div></div>' +
-      '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
-      '<thead><tr><th class="num">№</th><th>Документ</th><th>Описание</th><th>Открыть</th></tr></thead><tbody>';
+    /* ---------- PDF и изображения (видят все) ---------- */
 
-    h += '<tr><td class="num">1</td><td>Регламент эксплуатации</td>' +
-      '<td>Утверждённый регламент по этой ГРС</td>' +
-      '<td>' + docLink('regulations/Регламенты по ГРС.xlsx',
-        'docs/regulations/' + encodeURIComponent('Регламенты по ГРС.xlsx')) + '</td></tr>';
-
-    h += '<tr><td class="num">2</td><td>График ТО и ППР</td>' +
-      '<td>Годовой график планово-предупредительных работ</td>' +
-      '<td>' + docLink('regulations/ППР КИПиА на ГРС.xlsx',
-        'docs/regulations/' + encodeURIComponent('ППР КИПиА на ГРС.xlsx')) + '</td></tr>';
-
-    h += '</tbody></table></div></div></div>';
-
-    // техкарты
-    var tks = DB.tkByGrs[g] || [];
-    if (tks.length) {
-      h += '<div class="card"><div class="card-head"><div class="card-title">Технологические карты (' + tks.length + ')</div></div>' +
-        '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
-        '<thead><tr><th class="num">№ ТК</th><th>Наименование</th><th>Файл</th></tr></thead><tbody>';
-      tks.forEach(function (t) {
-        var f = tkFile(t.num);
-        var link = f
-          ? docLink('tk/' + f, 'docs/tk/' + encodeURIComponent(f))
-          : '<span style="color:var(--grey-500)">нет файла</span>';
-        h += '<tr><td class="num">' + esc(t.num) + '</td><td>' + esc(t.name) + '</td>' +
-          '<td>' + link + '</td></tr>';
-      });
-      h += '</tbody></table></div></div></div>';
-    }
-
-    // инструкции
+    // инструкции по эксплуатации (PDF)
     var instr = DB.instrByGrs[g] || [];
     if (instr.length) {
-      h += '<div class="card"><div class="card-head"><div class="card-title">Инструкции по эксплуатации (' + instr.length + ')</div></div>' +
+      h += '<div class="card"><div class="card-head">' +
+        '<div class="card-title">Инструкции по эксплуатации (' + instr.length + ')</div>' +
+        '<span class="tag tag-green">PDF</span></div>' +
         '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
         '<thead><tr><th class="num">№</th><th>Инструкция</th><th>Открыть</th></tr></thead><tbody>';
       instr.forEach(function (nm, i) {
-        var fname = 'Инструкция по эксплуатации ' + nm + '.pdf';
         var alt = 'Инструкция по эксплуатации  ' + nm + '.pdf';
         var real = (DB.instrFiles && DB.instrFiles[nm]) || alt;
         h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(nm) + '</td>' +
@@ -787,81 +758,140 @@
       h += '</tbody></table></div></div></div>';
     }
 
-    // акты
-    var acts = DB.actsByGrs[g] || [];
-    if (acts.length) {
-      h += '<div class="card"><div class="card-head"><div class="card-title">Акты проверки по ГРС (' + acts.length + ')</div></div>' +
+    // схемы и прочие PDF, привязанные к этой ГРС
+    var boundPdf = boundScansOf(g).filter(function (b) {
+      if (b.legacy) return false;
+      var n = String(b.scan.name).toLowerCase();
+      return /\.(pdf|png|jpe?g|webp)$/.test(n);
+    });
+
+    if (boundPdf.length) {
+      h += '<div class="card"><div class="card-head">' +
+        '<div class="card-title">Схемы и документы ГРС (' + boundPdf.length + ')</div>' +
+        '<span class="tag tag-green">PDF</span></div>' +
         '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
-        '<thead><tr><th class="num">№</th><th>Система автоматизации</th><th>Файл акта</th></tr></thead><tbody>';
-      acts.forEach(function (a, i) {
-        var rel = 'acts/' + a.system + '/' + a.file;
-        h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(a.system) + '</td>' +
-          '<td>' + docLink(rel,
-            'docs/acts/' + encodeURIComponent(a.system) + '/' +
-            encodeURIComponent(a.file), a.file) + '</td></tr>';
+        '<thead><tr><th class="num">№</th><th>Папка</th><th>Документ</th></tr></thead><tbody>';
+      boundPdf.forEach(function (b, i) {
+        var s = b.scan;
+        h += '<tr><td class="num">' + (i + 1) + '</td>' +
+          '<td>' + esc(s.folderTitle) + '</td>' +
+          '<td><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' +
+            esc(s.name) + '</a></td></tr>';
       });
       h += '</tbody></table></div></div></div>';
     }
 
-    // синхронизированные с локальной папки документы этой ГРС
-    if (docsManifest) {
-      var synced = Object.keys(docsManifest).filter(function (p) {
-        var low = p.toLowerCase();
-        if (low.indexOf('photos/') === 0) return false;
-        return low.indexOf(String(g).toLowerCase()) !== -1 ||
-               (DB.filesByGrs[g] || []).some(function (f) {
-                 return f.replace(/\\/g, '/').toLowerCase().indexOf(low) >= 0;
-               });
-      });
-      if (synced.length) {
-        h += '<div class="card"><div class="card-head">' +
-          '<div class="card-title">Из локальной папки — ' + esc(g) + ' (' + synced.length + ')</div>' +
-          '<span class="tag tag-green">синхронизировано</span></div>' +
-          '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
-          '<thead><tr><th class="num">№</th><th>Папка</th><th>Файл</th><th>Обновлён</th></tr></thead><tbody>';
-        synced.forEach(function (p, i) {
-          var row = docsManifest[p];
-          var when = row.updated_at ? new Date(row.updated_at).toLocaleDateString('ru-RU') : '—';
-          h += '<tr><td class="num">' + (i + 1) + '</td>' +
-            '<td>' + esc(row.folder) + '</td>' +
-            '<td>' + docLink(p, null, row.name) + '</td>' +
-            '<td>' + esc(when) + '</td></tr>';
-        });
-        h += '</tbody></table></div></div></div>';
-      }
-    }
-
-    // сканы (только те, у которых есть файл на сайте)
+    // сканы-изображения из старой базы
     var files = DB.filesByGrs[g] || [];
-    var available = files.filter(function (f) { return docUrl(f) !== null; });
-    if (available.length) {
-      h += '<div class="card"><div class="card-head"><div class="card-title">Загруженные сканы (' + available.length + ')</div></div>' +
+    var images = files.filter(function (f) {
+      var low = String(f).toLowerCase();
+      return /\.(png|jpe?g|webp)$/.test(low);
+    });
+    if (images.length) {
+      h += '<div class="card"><div class="card-head">' +
+        '<div class="card-title">Изображения (' + images.length + ')</div></div>' +
         '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
-        '<thead><tr><th class="num">№</th><th>Тип документа</th><th>Файл</th></tr></thead><tbody>';
-      available.forEach(function (f, i) {
-        var parts = f.split('\\');
-        var type = parts.length > 1 ? parts[0] : 'Общие';
-        var name = parts[parts.length - 1];
-        var rel = f.replace(/\\/g, '/');
-        var manifestPath = rel.toLowerCase().indexOf('инструкции по эксплуатации/') === 0
-          ? 'instructions/' + rel.split('/').pop()
-          : null;
-        h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(type) + '</td>' +
-          '<td>' + docLink(manifestPath, docUrl(f), name) + '</td></tr>';
+        '<thead><tr><th class="num">№</th><th>Файл</th></tr></thead><tbody>';
+      images.forEach(function (f, i) {
+        h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(f) + '</td></tr>';
       });
       h += '</tbody></table></div></div></div>';
     }
 
-    if (h.indexOf('<table') === -1) h = emptyState('Для этой ГРС документов нет');
+    /* ---------- Word / Excel — только администратор ---------- */
+    if (Auth.isAdmin()) {
+      h += adminEditSection(g);
+    }
+
+    if (h.indexOf('<table') === -1) {
+      h = emptyState('Для этой ГРС документов нет');
+    }
     box.innerHTML = h;
+
+    bindAdminEditLinks(box);
+  }
+
+  /* раздел редактирования Word/Excel — только админ */
+  function adminEditSection(g) {
+    var h = '<div class="card" style="border-left:4px solid var(--orange)">' +
+      '<div class="card-head">' +
+      '<div class="card-title">Документы для редактирования (Word, Excel)</div>' +
+      '<span class="tag tag-orange">только админ</span></div>' +
+      '<div class="card-body">' +
+      '<p style="font-size:12px;color:var(--grey-500);line-height:1.6;margin-bottom:14px">' +
+      'Эти файлы не показываются обычным пользователям — только PDF-версии. ' +
+      'Скачайте, отредактируйте на компьютере и синхронизируйте через «База документов».' +
+      '</p>';
+
+    h += '<div class="table-wrap"><table class="data">' +
+      '<thead><tr><th class="num">№</th><th>Документ</th><th>Формат</th><th>Файл</th></tr></thead><tbody>';
+
+    var n = 0;
+
+    // регламент и ППР
+    h += '<tr><td class="num">' + (++n) + '</td>' +
+      '<td>Регламент эксплуатации</td><td><span class="tag tag-grey">XLSX</span></td>' +
+      '<td>' + docLink('regulations/Регламенты по ГРС.xlsx',
+        'docs/regulations/' + encodeURIComponent('Регламенты по ГРС.xlsx'),
+        'Скачать') + '</td></tr>';
+
+    h += '<tr><td class="num">' + (++n) + '</td>' +
+      '<td>График ТО и ППР</td><td><span class="tag tag-grey">XLSX</span></td>' +
+      '<td>' + docLink('regulations/ППР КИПиА на ГРС.xlsx',
+        'docs/regulations/' + encodeURIComponent('ППР КИПиА на ГРС.xlsx'),
+        'Скачать') + '</td></tr>';
+
+    // техкарты
+    (DB.tkByGrs[g] || []).forEach(function (t) {
+      var f = tkFile(t.num);
+      h += '<tr><td class="num">' + (++n) + '</td>' +
+        '<td>ТК № ' + esc(t.num) + ' — ' + esc(t.name) + '</td>' +
+        '<td><span class="tag tag-grey">XLSX</span></td>' +
+        '<td>' + (f
+          ? docLink('tk/' + f, 'docs/tk/' + encodeURIComponent(f), 'Скачать')
+          : '<span style="color:var(--grey-500)">нет файла</span>') + '</td></tr>';
+    });
+
+    // акты (Word)
+    (DB.actsByGrs[g] || []).forEach(function (a) {
+      var rel = 'acts/' + a.system + '/' + a.file;
+      h += '<tr><td class="num">' + (++n) + '</td>' +
+        '<td>' + esc(a.file) + '</td>' +
+        '<td><span class="tag tag-grey">DOCX</span></td>' +
+        '<td>' + docLink(rel,
+          'docs/acts/' + encodeURIComponent(a.system) + '/' +
+          encodeURIComponent(a.file), 'Скачать') + '</td></tr>';
+    });
+
+    h += '</tbody></table></div>';
+
+    h += '<div class="page-actions" style="margin-top:14px">' +
+      '<button class="btn btn-ghost btn-sm" data-goto="home">К базе документов</button>' +
+      '</div>';
+
+    h += '</div></div>';
+    return h;
+  }
+
+  function bindAdminEditLinks(box) {
+    Array.prototype.slice.call(box.querySelectorAll('[data-goto]')).forEach(function (b) {
+      if (b._bound) return;
+      b._bound = true;
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-goto');
+        if (t && Auth.can(t)) App.go(t);
+      });
+    });
   }
 
   /* ============================================================
      ПРИВЯЗКА СКАНОВ
      ============================================================ */
+  var bindingsCache = null;
+
   V.bind = function () {
     var html = pageHead('Привязка сканов к ГРС',
-      'Выберите ГРС, отметьте файлы, нажмите «Привязать»');
+      'Привязанные документы выбранной ГРС');
 
     html += '<div class="card"><div class="card-body">' +
       '<div class="form-row">' +
@@ -869,7 +899,8 @@
       '<select class="select" id="bindGrs"><option value="">— выберите —</option>' +
       grsOptions('') + '</select></div>' +
       '<div class="form-group"><label class="form-label">&nbsp;</label>' +
-      '<button class="btn btn-primary" id="bindApply" disabled>Привязать отмеченные</button></div>' +
+      '<button class="btn btn-primary" id="bindAddNew" disabled>' +
+      'Привязать новые документы</button></div>' +
       '</div></div></div>';
 
     html += '<div id="bindContent"></div>';
@@ -878,59 +909,317 @@
 
   V.afterBind = function () {
     var sel = document.getElementById('bindGrs');
-    var btn = document.getElementById('bindApply');
+    var addBtn = document.getElementById('bindAddNew');
 
     sel.addEventListener('change', function () {
       var g = sel.value;
-      btn.disabled = !g;
+      addBtn.disabled = !g;
       drawBind(g);
     });
 
-    btn.addEventListener('click', function () {
+    addBtn.addEventListener('click', function () {
       var g = sel.value;
       if (!g) return;
-      var checked = Array.prototype.slice.call(document.querySelectorAll('.bind-chk:checked'));
-      if (!checked.length) return App.toast('Отметьте файлы', 'error');
-
-      var added = 0;
-      checked.forEach(function (c) {
-        if (Store.addBinding(g, c.getAttribute('data-file'))) added++;
-      });
-      App.toast('Привязано: ' + added, 'success');
-      drawBind(g);
+      App.openBindPicker(g, function () { drawBind(g); });
     });
 
     if (sel.value) drawBind(sel.value);
   };
 
+  function loadBindings() {
+    return Api.bindings.list().then(function (rows) {
+      bindingsCache = rows || [];
+      return bindingsCache;
+    }).catch(function () {
+      bindingsCache = Store.getBindings();
+      return bindingsCache;
+    });
+  }
+
+  function findScan(id) {
+    if (!id) return null;
+    var list = DB.scans || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  /* список привязанных сканов для ГРС */
+  function boundScansOf(g) {
+    var out = [];
+    var seen = {};
+
+    (bindingsCache || []).forEach(function (b) {
+      if (b.grs !== g) return;
+      var scan = findScan(b.file);
+      if (scan && !seen[scan.id]) {
+        seen[scan.id] = true;
+        out.push({ scan: scan, auto: false });
+      }
+    });
+
+    (DB.autoBound || []).forEach(function (a) {
+      if (a.grs !== g) return;
+      var scan = findScan(a.scanId);
+      if (scan && !seen[scan.id]) {
+        seen[scan.id] = true;
+        out.push({ scan: scan, auto: true });
+      }
+    });
+
+    (DB.svyazi || []).forEach(function (s) {
+      if (s.grs !== g) return;
+      var key = 'legacy:' + s.file;
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push({ legacy: s.file, auto: true });
+    });
+
+    return out;
+  }
+
   function drawBind(g) {
     var box = document.getElementById('bindContent');
     if (!g) { box.innerHTML = ''; return; }
 
-    // все файлы из папки «Инструкции» + уже привязанные
-    var bound = (DB.filesByGrs[g] || []).slice();
-    var extra = Store.getBindings().filter(function (b) { return b.grs === g; })
-      .map(function (b) { return b.file; });
-    extra.forEach(function (f) { if (bound.indexOf(f) === -1) bound.push(f); });
+    box.innerHTML = '<div class="empty">Загрузка…</div>';
 
-    if (!bound.length) { box.innerHTML = emptyState('Файлов не найдено'); return; }
+    loadBindings().then(function () {
+      var bound = boundScansOf(g);
 
-    var rows = bound.map(function (f, i) {
-      var parts = f.split('\\');
-      var type = parts.length > 1 ? parts[0] : 'Общие';
-      var name = parts[parts.length - 1];
-      return '<tr><td class="chk"><input type="checkbox" class="bind-chk" data-file="' + esc(f) + '"></td>' +
-        '<td class="num">' + (i + 1) + '</td>' +
-        '<td>' + esc(type) + '</td>' +
-        '<td>' + esc(name) + '</td></tr>';
+      if (!bound.length) {
+        box.innerHTML = emptyState('К этой ГРС пока ничего не привязано');
+        return;
+      }
+
+      var rows = bound.map(function (b, i) {
+        if (b.legacy) {
+          var parts = String(b.legacy).split('\\');
+          var nm = parts[parts.length - 1];
+          return '<tr>' +
+            '<td class="num">' + (i + 1) + '</td>' +
+            '<td>' + esc(parts.length > 1 ? parts[0] : 'Акты') + '</td>' +
+            '<td>' + esc(nm) + '</td>' +
+            '<td><span class="tag tag-grey">акт из базы</span></td>' +
+            '<td>—</td></tr>';
+        }
+
+        var s = b.scan;
+        var badge = b.auto
+          ? '<span class="tag tag-grey">по имени файла</span>'
+          : '<span class="tag tag-green">привязан</span>';
+        var unlink = b.auto
+          ? '—'
+          : '<button class="btn btn-xs btn-ghost bind-unlink" data-scan="' +
+            esc(s.id) + '">Отвязать</button>';
+
+        return '<tr>' +
+          '<td class="num">' + (i + 1) + '</td>' +
+          '<td>' + esc(s.folderTitle) + '</td>' +
+          '<td><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' +
+            esc(s.name) + '</a></td>' +
+          '<td>' + badge + '</td>' +
+          '<td>' + unlink + '</td></tr>';
+      }).join('');
+
+      box.innerHTML = '<div class="card"><div class="card-head">' +
+        '<div class="card-title">Привязанные документы (' + bound.length + ')</div>' +
+        '<span class="tag tag-green">' + esc(g) + '</span></div>' +
+        '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
+        '<thead><tr><th class="num">№</th><th>Папка</th><th>Документ</th>' +
+        '<th>Статус</th><th></th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div></div></div>';
+
+      Array.prototype.slice.call(box.querySelectorAll('.bind-unlink')).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var scanId = b.getAttribute('data-scan');
+          var scan = findScan(scanId);
+          if (!scan) return;
+          if (!confirm('Отвязать «' + scan.name + '» от ' + g + '?')) return;
+
+          b.disabled = true;
+          Api.bindings.remove(g, scanId).then(function () {
+            App.toast('Скан отвязан', 'success');
+            drawBind(g);
+          }).catch(function (e) {
+            b.disabled = false;
+            App.toast('Ошибка: ' + e.message, 'error');
+          });
+        });
+      });
+    });
+  }
+
+  /* доступные для привязки: без ГРС в имени, ещё не привязанные */
+  function availableScans(g) {
+    var boundIds = {};
+    (bindingsCache || []).forEach(function (b) {
+      if (b.grs === g) boundIds[b.file] = true;
+    });
+    (DB.autoBound || []).forEach(function (a) {
+      if (a.grs === g) boundIds[a.scanId] = true;
+    });
+
+    return (DB.scans || []).filter(function (s) {
+      if (s.grs) return false;
+      if (boundIds[s.id]) return false;
+      return true;
+    });
+  }
+
+  V.bindPicker = function (g) {
+    var scans = availableScans(g);
+    var folders = [];
+    var seen = {};
+
+    scans.forEach(function (s) {
+      if (!seen[s.folder]) {
+        seen[s.folder] = true;
+        folders.push({ id: s.folder, title: s.folderTitle });
+      }
+    });
+
+    if (!scans.length) {
+      return {
+        title: 'Привязать документы к ' + g,
+        body: '<div class="empty">Нет доступных документов.<br><br>' +
+          'Все документы либо уже привязаны к этой ГРС, ' +
+          'либо содержат её название в имени файла.</div>',
+        footer: '<button class="btn btn-ghost" id="bpCancel">Закрыть</button>'
+      };
+    }
+
+    var tabs = folders.map(function (f, i) {
+      var n = scans.filter(function (s) { return s.folder === f.id; }).length;
+      return '<button class="bp-tab' + (i === 0 ? ' active' : '') +
+        '" data-folder="' + esc(f.id) + '">' + esc(f.title) +
+        ' <span class="bp-count">' + n + '</span></button>';
     }).join('');
 
-    box.innerHTML = '<div class="card"><div class="card-head">' +
-      '<div class="card-title">Сканы в папке (' + bound.length + ')</div></div>' +
-      '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
-      '<thead><tr><th class="chk">Отметка</th><th class="num">№</th><th>Тип документа</th><th>Файл</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody></table></div></div></div>';
-  }
+    var body =
+      '<div class="bp-head">' +
+      '<input type="text" class="input" id="bpSearch" placeholder="Поиск по названию…">' +
+      '<div class="bp-tabs">' + tabs + '</div>' +
+      '</div>' +
+      '<div id="bpList"></div>';
+
+    return {
+      title: 'Привязать документы к ' + g,
+      body: body,
+      wide: true,
+      footer: '<span id="bpSelected" style="margin-right:auto;font-size:12px;' +
+              'color:var(--grey-500)"></span>' +
+              '<button class="btn btn-ghost" id="bpCancel">Отмена</button>' +
+              '<button class="btn btn-primary" id="bpApply" disabled>Привязать</button>',
+      after: function () {
+        var current = folders[0].id;
+        var query = '';
+
+        function render() {
+          var list = scans.filter(function (s) {
+            if (s.folder !== current) return false;
+            if (query && s.name.toLowerCase().indexOf(query) === -1) return false;
+            return true;
+          });
+
+          var box = document.getElementById('bpList');
+          if (!list.length) {
+            box.innerHTML = '<div class="empty">Ничего не найдено</div>';
+            update();
+            return;
+          }
+
+          var rows = list.map(function (s) {
+            return '<tr>' +
+              '<td class="chk"><input type="checkbox" class="bp-chk" ' +
+                'data-id="' + esc(s.id) + '"></td>' +
+              '<td>' + esc(s.sub || '—') + '</td>' +
+              '<td>' + esc(s.name) + '</td>' +
+              '<td class="num">' + Math.round(s.size / 1024) + ' КБ</td>' +
+              '</tr>';
+          }).join('');
+
+          box.innerHTML = '<div class="table-wrap" style="max-height:340px;overflow-y:auto">' +
+            '<table class="data"><thead><tr>' +
+            '<th class="chk"><input type="checkbox" id="bpAll"></th>' +
+            '<th>Подпапка</th><th>Документ</th><th class="num">Размер</th>' +
+            '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+
+          var all = document.getElementById('bpAll');
+          if (all) {
+            all.addEventListener('change', function () {
+              Array.prototype.slice.call(box.querySelectorAll('.bp-chk')).forEach(function (c) {
+                c.checked = all.checked;
+              });
+              update();
+            });
+          }
+
+          Array.prototype.slice.call(box.querySelectorAll('.bp-chk')).forEach(function (c) {
+            c.addEventListener('change', update);
+          });
+
+          update();
+        }
+
+        function update() {
+          var n = document.querySelectorAll('.bp-chk:checked').length;
+          var info = document.getElementById('bpSelected');
+          if (info) info.textContent = n ? 'Отмечено: ' + n : '';
+          var btn = document.getElementById('bpApply');
+          if (btn) btn.disabled = n === 0;
+        }
+
+        Array.prototype.slice.call(document.querySelectorAll('.bp-tab')).forEach(function (t) {
+          t.addEventListener('click', function () {
+            Array.prototype.slice.call(document.querySelectorAll('.bp-tab')).forEach(function (x) {
+              x.classList.remove('active');
+            });
+            t.classList.add('active');
+            current = t.getAttribute('data-folder');
+            render();
+          });
+        });
+
+        var search = document.getElementById('bpSearch');
+        if (search) {
+          search.addEventListener('input', function () {
+            query = search.value.trim().toLowerCase();
+            render();
+          });
+        }
+
+        document.getElementById('bpCancel').addEventListener('click', App.closeModal);
+
+        document.getElementById('bpApply').addEventListener('click', function () {
+          var ids = Array.prototype.slice.call(
+            document.querySelectorAll('.bp-chk:checked')
+          ).map(function (c) { return c.getAttribute('data-id'); });
+
+          if (!ids.length) return;
+
+          var btn = document.getElementById('bpApply');
+          btn.disabled = true;
+          btn.textContent = 'Привязываю…';
+
+          Promise.all(ids.map(function (id) {
+            return Api.bindings.add(g, id);
+          })).then(function () {
+            App.closeModal();
+            App.toast('Привязано документов: ' + ids.length, 'success');
+            if (typeof V._bindRefresh === 'function') V._bindRefresh();
+          }).catch(function (e) {
+            btn.disabled = false;
+            btn.textContent = 'Привязать';
+            App.toast('Ошибка: ' + e.message, 'error');
+          });
+        });
+
+        render();
+      }
+    };
+  };
 
   /* ============================================================
      ЗАМЕЧАНИЯ

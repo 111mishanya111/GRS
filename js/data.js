@@ -16,6 +16,8 @@
     akty: [],
     instructions: { grs: [], items: [] },
     instrFiles: {},
+    scans: [],
+    autoBound: [],
     tkFiles: [],
     meta: {},
 
@@ -52,6 +54,8 @@
     DB.instructions = d.instructions || { grs: [], items: [] };
     DB.instrFiles = d.instrFiles || {};
     DB.tkFiles = d.tkFiles || [];
+    DB.scans = d.scans || [];
+    DB.autoBound = d.autoBound || [];
     DB.meta = d.meta || {};
 
     DB.byId = {};

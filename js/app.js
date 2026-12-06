@@ -165,6 +165,16 @@
       });
     },
 
+    /* ---------- выбор документов для привязки ---------- */
+    openBindPicker: function (grs, onDone) {
+      var cfg = Views.bindPicker(grs);
+      App.openModal(cfg);
+      // после привязки обновляем таблицу
+      Views._bindRefresh = function () {
+        if (typeof onDone === 'function') onDone();
+      };
+    },
+
     /* ---------- история бэкапов ---------- */
     openBackupList: function () {
       App.openModal({
