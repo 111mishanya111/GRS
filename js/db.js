@@ -318,6 +318,144 @@
   };
 
   /* ============================================================
+     ПРИБОРЫ (поверка) — редактирование администратором
+     ============================================================ */
+  var DEVICE_FIELDS = [
+    'name', 'serial', 'type', 'resp', 'comment', 'object', 'grs',
+    'gosreestr', 'date', 'valid', 'cert', 'card', 'card_reestr',
+    'match', 'card_type', 'verifier', 'owner', 'year', 'note'
+  ];
+
+  function toDeviceRow(d) {
+    var row = { id: d.id, edited: true, deleted: false,
+                updated_at: new Date().toISOString() };
+    DEVICE_FIELDS.forEach(function (k) {
+      row[k] = d[k] == null ? '' : String(d[k]);
+    });
+    return row;
+  }
+
+  var Devices = {
+    /* все записи, включая помеченные удалёнными */
+    list: function () {
+      if (!configured()) return Promise.resolve([]);
+      return api('/rest/v1/devices?select=*&order=name.asc')
+        .then(function (rows) { return rows || []; })
+        .catch(function () { return []; });
+    },
+
+    add: function (d) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      var row = toDeviceRow(d);
+      return api('/rest/v1/devices', {
+        method: 'POST',
+        body: JSON.stringify(row)
+      }).then(function (rows) { return rows && rows[0] ? rows[0] : row; });
+    },
+
+    update: function (id, patch) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      var row = toDeviceRow(Object.assign({ id: id }, patch));
+      return api('/rest/v1/devices?id=eq.' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: JSON.stringify(row)
+      }).then(function (rows) { return rows && rows[0] ? rows[0] : row; });
+    },
+
+    /* мягкое удаление: помечаем deleted, чтобы вернуть можно было */
+    remove: function (id) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      return api('/rest/v1/devices?id=eq.' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: JSON.stringify({ deleted: true, updated_at: new Date().toISOString() })
+      }).then(function () { return true; });
+    },
+
+    restore: function (id) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      return api('/rest/v1/devices?id=eq.' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: JSON.stringify({ deleted: false, updated_at: new Date().toISOString() })
+      }).then(function () { return true; });
+    },
+
+    /* полная замена: загрузить весь список из data.json */
+    seed: function (list, onProgress) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      var done = 0;
+      var chunk = 100;
+      var chunks = [];
+      for (var i = 0; i < list.length; i += chunk) {
+        chunks.push(list.slice(i, i + chunk));
+      }
+
+      return chunks.reduce(function (chain, part) {
+        return chain.then(function () {
+          var rows = part.map(function (d) {
+            var row = toDeviceRow(d);
+            row.edited = false;   // из data.json, не менялось на сайте
+            return row;
+          });
+          return api('/rest/v1/devices?on_conflict=id', {
+            method: 'POST',
+            prefer: 'return=minimal,resolution=merge-duplicates',
+            body: JSON.stringify(rows)
+          }).then(function () {
+            done += part.length;
+            if (onProgress) onProgress(done, list.length);
+          });
+        });
+      }, Promise.resolve()).then(function () { return done; });
+    }
+  };
+
+  /* ============================================================
+     ФАЙЛЫ ДОКУМЕНТОВ — загрузка, замена, удаление
+     ============================================================ */
+  var DocFiles = {
+    bucket: 'docs',
+
+    upload: function (path, file, onProgress) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      var fd = new FormData();
+      fd.append('file', file, file.name);
+
+      return fetch(cfg.url + '/storage/v1/object/' + DocFiles.bucket + '/' +
+                   encodePath(path), {
+        method: 'POST',
+        headers: {
+          'apikey': cfg.key,
+          'Authorization': 'Bearer ' + cfg.key,
+          'x-upsert': 'true'
+        },
+        body: fd
+      }).then(function (r) {
+        if (!r.ok) {
+          return r.text().then(function (t) {
+            throw new Error('загрузка ' + r.status + ': ' + t.slice(0, 150));
+          });
+        }
+        return true;
+      });
+    },
+
+    remove: function (path) {
+      if (!configured()) return Promise.reject(new Error('Supabase не настроен'));
+      return fetch(cfg.url + '/storage/v1/object/' + DocFiles.bucket + '/' +
+                   encodePath(path), {
+        method: 'DELETE',
+        headers: { 'apikey': cfg.key, 'Authorization': 'Bearer ' + cfg.key }
+      }).then(function (r) { return r.ok; });
+    },
+
+    url: function (path) {
+      if (!configured()) return '';
+      return cfg.url + '/storage/v1/object/public/' + DocFiles.bucket + '/' +
+             encodePath(path);
+    }
+  };
+
+  /* ============================================================
      ПРОВЕРКА ПОДКЛЮЧЕНИЯ
      ============================================================ */
   function test() {
@@ -337,6 +475,8 @@
     photos: Photos,
     to: TO,
     bindings: Bindings,
+    devices: Devices,
+    files: DocFiles,
     photoUrl: photoUrl
   };
 

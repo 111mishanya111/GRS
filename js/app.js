@@ -6,6 +6,30 @@
 
   var BASE_URL = 'https://111mishanya111.github.io/GRS/';
 
+  /* ID прибора из заводского номера (латиница, цифры, дефис) */
+  function makeDeviceId(serial, existing) {
+    var s = String(serial || '').toLowerCase();
+    var map = { 'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z',
+      'и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s',
+      'т':'t','у':'u','ф':'f','х':'h','ц':'c','ч':'ch','ш':'sh','щ':'sch','ъ':'','ы':'y',
+      'ь':'','э':'e','ю':'yu','я':'ya' };
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      out += (map[s[i]] !== undefined ? map[s[i]] : s[i]);
+    }
+    out = out.replace(/[^a-z0-9]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    if (!out) out = 'device';
+    out = out.slice(0, 10);
+
+    var used = {};
+    (existing || []).forEach(function (p) { used[String(p.id)] = true; });
+
+    if (!used[out]) return out;
+    var n = 2;
+    while (used[out + '-' + n]) n++;
+    return out + '-' + n;
+  }
+
   /* HTML-экранирование */
   function esc(s) {
     if (s === null || s === undefined) return '';
@@ -183,6 +207,294 @@
       Views._bindRefresh = function () {
         if (typeof onDone === 'function') onDone();
       };
+    },
+
+    /* ---------- перезагрузка приборов ---------- */
+    reloadDevices: function () {
+      if (!Api.configured()) return Promise.resolve();
+      return Api.devices.list().then(function (rows) {
+        if (rows && rows.length) {
+          if (typeof DataLoader !== 'undefined' && DataLoader.mergeDevices) {
+            DataLoader.mergeDevices(rows);
+          }
+        }
+        return rows;
+      }).catch(function () { return []; });
+    },
+
+    /* ---------- редактирование прибора ---------- */
+    openDeviceEdit: function (dev, onDone) {
+      var isNew = !dev;
+      dev = dev || {};
+
+      function field(id, label, value, opts) {
+        opts = opts || {};
+        var req = opts.required ? ' <span style="color:var(--red)">*</span>' : '';
+        var input;
+        if (opts.options) {
+          input = '<select class="select" id="de_' + id + '">' +
+            opts.options.map(function (o) {
+              return '<option value="' + esc(o) + '"' +
+                (String(value) === o ? ' selected' : '') + '>' + esc(o) + '</option>';
+            }).join('') + '</select>';
+        } else {
+          input = '<input type="text" class="input" id="de_' + id +
+            '" value="' + esc(value || '') + '"' +
+            (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '') + '>';
+        }
+        return '<div class="form-group' + (opts.grow ? ' grow' : '') + '">' +
+          '<label class="form-label">' + esc(label) + req + '</label>' + input + '</div>';
+      }
+
+      var grsList = DB.grs.slice();
+      grsList.unshift('');
+
+      var body =
+        '<div class="de-grid">' +
+        '<div class="form-row">' +
+        field('name', 'Наименование СИ', dev.name, { grow: true, required: true }) +
+        '</div>' +
+        '<div class="form-row">' +
+        field('serial', 'Заводской номер', dev.serial, { required: true }) +
+        field('type', 'Тип СИ', dev.type, { grow: true }) +
+        '</div>' +
+        '<div class="form-row">' +
+        field('grs', 'ГРС', dev._grs || dev.grs, { options: grsList, grow: true }) +
+        field('gosreestr', 'Номер в Госреестре', dev.gosreestr) +
+        '</div>' +
+        '<div class="form-row">' +
+        field('date', 'Дата поверки', dev.date, { placeholder: 'ДД.ММ.ГГГГ' }) +
+        field('valid', 'Действительна до', dev.valid, { placeholder: 'ДД.ММ.ГГГГ' }) +
+        '</div>' +
+        '<div class="form-row">' +
+        field('cert', 'Номер свидетельства', dev.cert, { grow: true }) +
+        field('verifier', 'Поверитель', dev.verifier) +
+        '</div>' +
+        '<div class="form-row">' +
+        field('match', 'Реестр', dev.match, {
+          options: ['', 'совпадает', 'не совпадает', 'нет поверки', 'не подлежит поверке']
+        }) +
+        field('owner', 'Владелец', dev.owner || 'Березанское ЛПУМГ', { grow: true }) +
+        '</div>' +
+        '<div class="form-row">' +
+        field('object', 'Объект установки', dev.object, { grow: true }) +
+        '</div>' +
+        '<div class="form-row">' +
+        field('card', 'Ссылка на ФГИС Аршин', dev.card,
+          { grow: true, placeholder: 'https://fgis.gost.ru/...' }) +
+        '</div>' +
+        '<div class="form-row">' +
+        field('note', 'Примечание', dev.note, { grow: true }) +
+        '</div>' +
+        '</div>';
+
+      App.openModal({
+        title: isNew ? 'Добавить прибор' : 'Редактировать прибор',
+        body: body,
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="deCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="deSave">' +
+                (isNew ? 'Добавить' : 'Сохранить') + '</button>',
+        after: function () {
+          document.getElementById('deCancel').addEventListener('click', App.closeModal);
+
+          document.getElementById('deSave').addEventListener('click', function () {
+            function val(id) {
+              var el = document.getElementById('de_' + id);
+              return el ? String(el.value || '').trim() : '';
+            }
+
+            var name = val('name');
+            var serial = val('serial');
+
+            if (!name) return App.toast('Укажите наименование', 'error');
+            if (!serial) return App.toast('Укажите заводской номер', 'error');
+
+            var data = {
+              name: name,
+              serial: serial,
+              type: val('type'),
+              grs: val('grs'),
+              object: val('object') || (val('grs') ? 'ГРС ' + val('grs') : ''),
+              gosreestr: val('gosreestr'),
+              date: val('date'),
+              valid: val('valid'),
+              cert: val('cert'),
+              verifier: val('verifier'),
+              match: val('match'),
+              owner: val('owner'),
+              card: val('card'),
+              note: val('note')
+            };
+
+            // ID: для нового прибора — из заводского номера
+            if (isNew) {
+              data.id = makeDeviceId(serial, DB.poverka);
+            } else {
+              data.id = dev.id;
+            }
+
+            var btn = document.getElementById('deSave');
+            btn.disabled = true;
+            btn.textContent = 'Сохранение…';
+
+            var op = isNew
+              ? Api.devices.add(data)
+              : Api.devices.update(dev.id, data);
+
+            op.then(function () {
+              App.closeModal();
+              App.toast(isNew ? 'Прибор добавлен' : 'Сохранено', 'success');
+              if (typeof onDone === 'function') onDone();
+            }).catch(function (e) {
+              btn.disabled = false;
+              btn.textContent = isNew ? 'Добавить' : 'Сохранить';
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+        }
+      });
+    },
+
+    /* ---------- перезагрузка документов ---------- */
+    reloadDocs: function (grs) {
+      if (typeof Views !== 'undefined' && Views.refreshDocs) {
+        Views.refreshDocs();
+      }
+      if (App.currentTab === 'docs') {
+        App.render();
+      }
+    },
+
+    /* ---------- загрузка документа (добавить / заменить) ---------- */
+    /* opts = { path, title } или null для нового */
+    openDocUpload: function (grs, opts, onDone) {
+      var isReplace = !!(opts && opts.path);
+
+      var folders = [
+        { id: 'regulations', title: 'Регламенты и ППР' },
+        { id: 'tk', title: 'Технологические карты' },
+        { id: 'acts', title: 'Акты проверки' },
+        { id: 'instructions', title: 'Инструкции' },
+        { id: 'schedules', title: 'Графики' },
+        { id: 'signed', title: 'Подписанные документы' },
+        { id: 'scans', title: 'Схемы и сканы' }
+      ];
+
+      var body =
+        (isReplace
+          ? '<div class="doc-upload-info">' +
+            'Замена файла: <strong>' + esc(opts.title) + '</strong><br>' +
+            '<span style="font-size:11.5px;color:var(--grey-500)">' +
+            'Путь: ' + esc(opts.path) + '</span></div>'
+          : '<div class="form-row">' +
+            '<div class="form-group grow"><label class="form-label">Папка</label>' +
+            '<select class="select" id="duFolder">' +
+            folders.map(function (f) {
+              return '<option value="' + f.id + '">' + esc(f.title) + '</option>';
+            }).join('') +
+            '</select></div></div>' +
+            '<div class="form-row">' +
+            '<div class="form-group grow"><label class="form-label">Имя файла</label>' +
+            '<input type="text" class="input" id="duName" ' +
+            'placeholder="Например: Схема ГРС Тихорецк.pdf"></div></div>') +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">Файл</label>' +
+        '<input type="file" class="input" id="duFile" ' +
+        'accept=".pdf,.xlsx,.xls,.docx,.doc,.png,.jpg,.jpeg,.webp,.csv,.txt"></div>' +
+        '</div>' +
+        '<div id="duPreview" style="margin-top:10px"></div>' +
+        '<div id="duProgress" style="margin-top:10px"></div>';
+
+      App.openModal({
+        title: isReplace ? 'Заменить файл' : 'Добавить документ',
+        body: body,
+        wide: false,
+        footer: '<button class="btn btn-ghost" id="duCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="duSave" disabled>' +
+                (isReplace ? 'Заменить' : 'Загрузить') + '</button>',
+        after: function () {
+          var fileInput = document.getElementById('duFile');
+          var saveBtn = document.getElementById('duSave');
+          var preview = document.getElementById('duPreview');
+          var file = null;
+
+          document.getElementById('duCancel').addEventListener('click', App.closeModal);
+
+          fileInput.addEventListener('change', function () {
+            file = fileInput.files[0] || null;
+            if (!file) {
+              saveBtn.disabled = true;
+              preview.innerHTML = '';
+              return;
+            }
+            if (file.size > 50 * 1024 * 1024) {
+              App.toast('Файл больше 50 МБ', 'error');
+              fileInput.value = '';
+              file = null;
+              saveBtn.disabled = true;
+              return;
+            }
+            preview.innerHTML = '<div class="tag tag-green">' + esc(file.name) +
+              ' · ' + Math.round(file.size / 1024) + ' КБ</div>';
+            saveBtn.disabled = false;
+
+            // для нового файла подставляем имя
+            var nameInput = document.getElementById('duName');
+            if (nameInput && !nameInput.value) nameInput.value = file.name;
+          });
+
+          saveBtn.addEventListener('click', function () {
+            if (!file) return App.toast('Выберите файл', 'error');
+
+            var path;
+            if (isReplace) {
+              path = opts.path;
+            } else {
+              var folder = document.getElementById('duFolder').value;
+              var name = (document.getElementById('duName').value || file.name).trim();
+              if (!name) return App.toast('Укажите имя файла', 'error');
+              path = folder + '/' + name;
+            }
+
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Загрузка…';
+
+            var prog = document.getElementById('duProgress');
+            function show(text) {
+              if (prog) prog.innerHTML = '<div class="doc-progress-text">' + esc(text) + '</div>';
+            }
+
+            show('Загружаю файл в облако…');
+
+            Api.files.upload(path, file).then(function () {
+              show('Сохраняю в список документов…');
+              var folder = path.indexOf('/') > 0 ? path.split('/')[0] : 'root';
+              var name = path.split('/').pop();
+
+              return DocSync.documents.upsert({
+                path: path,
+                folder: folder,
+                name: name,
+                size_bytes: file.size,
+                mime: file.type || DocSync.guessMime(name),
+                hash: '',
+                storage_path: path,
+                updated_at: new Date().toISOString()
+              });
+            }).then(function () {
+              App.closeModal();
+              App.toast(isReplace ? 'Файл заменён' : 'Документ добавлен', 'success');
+              if (typeof onDone === 'function') onDone();
+            }).catch(function (e) {
+              saveBtn.disabled = false;
+              saveBtn.textContent = isReplace ? 'Заменить' : 'Загрузить';
+              show('');
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+        }
+      });
     },
 
     /* ---------- бэкап сайта ---------- */

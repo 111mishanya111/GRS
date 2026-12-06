@@ -39,6 +39,53 @@
     return m ? m[1].trim() : '';
   }
 
+  /* Подмешивает правки из Supabase к данным data.json.
+     Правила:
+       • запись из Supabase с тем же id — заменяет data.json
+       • deleted = true — прибор скрывается
+       • новая запись (id нет в data.json) — добавляется */
+  function mergeDevices(rows) {
+    var base = DB.raw.poverka || [];
+    var byId = {};
+    base.forEach(function (p) { byId[String(p.id)] = p; });
+
+    var added = 0, edited = 0, removed = 0;
+    var result = base.slice();
+
+    rows.forEach(function (r) {
+      var id = String(r.id || '').trim();
+      if (!id) return;
+
+      if (r.deleted) {
+        result = result.filter(function (p) { return String(p.id) !== id; });
+        removed++;
+        return;
+      }
+
+      var clean = {};
+      Object.keys(r).forEach(function (k) {
+        if (k === 'deleted' || k === 'edited' || k === 'updated_at') return;
+        clean[k] = r[k] == null ? '' : r[k];
+      });
+
+      if (byId[id]) {
+        // замена полей существующего прибора
+        var idx = result.findIndex(function (p) { return String(p.id) === id; });
+        if (idx >= 0) {
+          result[idx] = Object.assign({}, result[idx], clean);
+          edited++;
+        }
+      } else {
+        result.push(clean);
+        added++;
+      }
+    });
+
+    DB.raw.poverka = result;
+    DB.deviceStats = { added: added, edited: edited, removed: removed };
+    return DB.deviceStats;
+  }
+
   function buildIndexes() {
     var d = DB.raw;
     if (!d) return;
@@ -126,6 +173,17 @@
       .then(function (json) {
         DB.raw = json;
         buildIndexes();
+
+        // подмешиваем правки приборов из Supabase (если настроен)
+        if (typeof Api !== 'undefined' && Api.configured && Api.configured()) {
+          return Api.devices.list().then(function (rows) {
+            if (rows && rows.length) {
+              mergeDevices(rows);
+              buildIndexes();
+            }
+            return DB;
+          }).catch(function () { return DB; });
+        }
         return DB;
       });
   }
@@ -219,6 +277,7 @@
     daysLeft: daysLeft,
     validStatus: validStatus,
     matchStatus: matchStatus,
-    normGrs: normGrs
+    normGrs: normGrs,
+    mergeDevices: mergeDevices
   };
 })(window);

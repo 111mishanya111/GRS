@@ -652,6 +652,12 @@
   var docsManifest = null;
   var docsManifestPromise = null;
 
+  /* сброс кэша манифеста — после загрузки/удаления файла */
+  V.refreshDocs = function () {
+    docsManifest = null;
+    docsManifestPromise = null;
+  };
+
   function loadManifest() {
     if (docsManifest) return Promise.resolve(docsManifest);
     if (docsManifestPromise) return docsManifestPromise;
@@ -785,69 +791,163 @@
     box.innerHTML = h;
 
     bindAdminEditLinks(box);
+    if (Auth.isAdmin()) bindDocActions(box, g);
   }
 
   /* раздел редактирования Word/Excel — только админ */
   function adminEditSection(g) {
-    var h = '<div class="card" style="border-left:4px solid var(--orange)">' +
+    var h = '<div class="card" style="border-left:4px solid var(--orange)" id="adminEditCard">' +
       '<div class="card-head">' +
-      '<div class="card-title">Документы для редактирования (Word, Excel)</div>' +
+      '<div class="card-title">Редактирование документов</div>' +
       '<span class="tag tag-orange">только админ</span></div>' +
       '<div class="card-body">' +
       '<p style="font-size:12px;color:var(--grey-500);line-height:1.6;margin-bottom:14px">' +
-      'Эти файлы не показываются обычным пользователям — только PDF-версии. ' +
-      'Скачайте, отредактируйте на компьютере и синхронизируйте через «База документов».' +
+      'Word и Excel не показываются обычным пользователям — только PDF-версии. ' +
+      'Здесь можно заменить файл, добавить новый или удалить.' +
       '</p>';
 
+    h += '<div class="page-actions" style="margin-bottom:14px">' +
+      '<button class="btn btn-primary btn-sm" id="docAddBtn">Добавить документ</button>' +
+      '</div>';
+
     h += '<div class="table-wrap"><table class="data">' +
-      '<thead><tr><th class="num">№</th><th>Документ</th><th>Формат</th><th>Файл</th></tr></thead><tbody>';
+      '<thead><tr><th class="num">№</th><th>Документ</th><th>Формат</th>' +
+      '<th>Файл</th><th>Действия</th></tr></thead><tbody>';
 
     var n = 0;
 
-    // регламент и ППР
-    h += '<tr><td class="num">' + (++n) + '</td>' +
-      '<td>Регламент эксплуатации</td><td><span class="tag tag-grey">XLSX</span></td>' +
-      '<td>' + docLink('regulations/Регламенты по ГРС.xlsx',
-        'docs/regulations/' + encodeURIComponent('Регламенты по ГРС.xlsx'),
-        'Скачать') + '</td></tr>';
+    function row(title, format, manifestPath, staticUrl, extra) {
+      n++;
+      var path = manifestPath || '';
+      return '<tr data-path="' + esc(path) + '">' +
+        '<td class="num">' + n + '</td>' +
+        '<td>' + esc(title) + '</td>' +
+        '<td><span class="tag tag-grey">' + esc(format) + '</span></td>' +
+        '<td>' + docLink(manifestPath, staticUrl, 'Скачать') + '</td>' +
+        '<td class="doc-actions">' +
+        '<button class="btn btn-xs btn-ghost doc-replace" data-path="' + esc(path) +
+        '" data-title="' + esc(title) + '">Заменить</button> ' +
+        (extra || '') +
+        '<button class="btn btn-xs btn-ghost doc-delete" data-path="' + esc(path) +
+        '" data-title="' + esc(title) + '">Удалить</button>' +
+        '</td></tr>';
+    }
 
-    h += '<tr><td class="num">' + (++n) + '</td>' +
-      '<td>График ТО и ППР</td><td><span class="tag tag-grey">XLSX</span></td>' +
-      '<td>' + docLink('regulations/ППР КИПиА на ГРС.xlsx',
-        'docs/regulations/' + encodeURIComponent('ППР КИПиА на ГРС.xlsx'),
-        'Скачать') + '</td></tr>';
+    // регламент и ППР
+    h += row('Регламент эксплуатации', 'XLSX',
+      'regulations/Регламенты по ГРС.xlsx',
+      'docs/regulations/' + encodeURIComponent('Регламенты по ГРС.xlsx'));
+
+    h += row('График ТО и ППР', 'XLSX',
+      'regulations/ППР КИПиА на ГРС.xlsx',
+      'docs/regulations/' + encodeURIComponent('ППР КИПиА на ГРС.xlsx'));
 
     // техкарты
     (DB.tkByGrs[g] || []).forEach(function (t) {
       var f = tkFile(t.num);
-      h += '<tr><td class="num">' + (++n) + '</td>' +
-        '<td>ТК № ' + esc(t.num) + ' — ' + esc(t.name) + '</td>' +
-        '<td><span class="tag tag-grey">XLSX</span></td>' +
-        '<td>' + (f
-          ? docLink('tk/' + f, 'docs/tk/' + encodeURIComponent(f), 'Скачать')
-          : '<span style="color:var(--grey-500)">нет файла</span>') + '</td></tr>';
+      h += row('ТК № ' + t.num + ' — ' + t.name, 'XLSX',
+        f ? 'tk/' + f : '',
+        f ? 'docs/tk/' + encodeURIComponent(f) : '');
     });
 
-    // акты (Word)
+    // акты
     (DB.actsByGrs[g] || []).forEach(function (a) {
-      var rel = 'acts/' + a.system + '/' + a.file;
-      h += '<tr><td class="num">' + (++n) + '</td>' +
-        '<td>' + esc(a.file) + '</td>' +
-        '<td><span class="tag tag-grey">DOCX</span></td>' +
-        '<td>' + docLink(rel,
-          'docs/acts/' + encodeURIComponent(a.system) + '/' +
-          encodeURIComponent(a.file), 'Скачать') + '</td></tr>';
+      h += row(a.file, 'DOCX',
+        'acts/' + a.system + '/' + a.file,
+        'docs/acts/' + encodeURIComponent(a.system) + '/' + encodeURIComponent(a.file));
     });
 
     h += '</tbody></table></div>';
 
-    h += '<div class="page-actions" style="margin-top:14px">' +
-      '<button class="btn btn-ghost btn-sm" data-goto="home">К базе документов</button>' +
-      '</div>';
+    // загруженные в облако документы этой ГРС
+    var cloudDocs = [];
+    if (docsManifest) {
+      cloudDocs = Object.keys(docsManifest).filter(function (p) {
+        var low = p.toLowerCase();
+        if (low.indexOf('photos/') === 0) return false;
+        if (low.indexOf('instructions/') === 0) return false;
+        if (low.indexOf('tk/') === 0) return false;
+        if (low.indexOf('regulations/') === 0) return false;
+        return low.indexOf(String(g).toLowerCase()) !== -1;
+      });
+    }
+
+    if (cloudDocs.length) {
+      h += '<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--grey-100)">' +
+        '<div class="card-title" style="font-size:13px;margin-bottom:10px">' +
+        'Загружено в облако (' + cloudDocs.length + ')</div>';
+      h += '<div class="table-wrap"><table class="data">' +
+        '<thead><tr><th class="num">№</th><th>Папка</th><th>Файл</th><th>Действия</th></tr></thead><tbody>';
+      cloudDocs.forEach(function (p, i) {
+        var r = docsManifest[p];
+        h += '<tr data-path="' + esc(p) + '">' +
+          '<td class="num">' + (i + 1) + '</td>' +
+          '<td>' + esc(r.folder) + '</td>' +
+          '<td>' + docLink(p, null, r.name) + '</td>' +
+          '<td class="doc-actions">' +
+          '<button class="btn btn-xs btn-ghost doc-replace" data-path="' + esc(p) +
+          '" data-title="' + esc(r.name) + '">Заменить</button> ' +
+          '<button class="btn btn-xs btn-ghost doc-delete" data-path="' + esc(p) +
+          '" data-title="' + esc(r.name) + '">Удалить</button>' +
+          '</td></tr>';
+      });
+      h += '</tbody></table></div></div>';
+    }
 
     h += '</div></div>';
     return h;
   }
+
+  /* ---------- обработчики редактирования документов ---------- */
+  function bindDocActions(box, g) {
+    var addBtn = document.getElementById('docAddBtn');
+    if (addBtn) {
+      addBtn.addEventListener('click', function () {
+        App.openDocUpload(g, null, function () {
+          App.reloadDocs(g);
+        });
+      });
+    }
+
+    Array.prototype.slice.call(box.querySelectorAll('.doc-replace')).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var path = b.getAttribute('data-path');
+        var title = b.getAttribute('data-title');
+        App.openDocUpload(g, { path: path, title: title }, function () {
+          App.reloadDocs(g);
+        });
+      });
+    });
+
+    Array.prototype.slice.call(box.querySelectorAll('.doc-delete')).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var path = b.getAttribute('data-path');
+        var title = b.getAttribute('data-title');
+        if (!path) {
+          App.toast('Этот файл лежит в репозитории сайта — удалить можно только через синхронизацию', 'error');
+          return;
+        }
+        if (!confirm('Удалить файл?\n\n' + title +
+                     '\n\nФайл исчезнет из облака. Оригинал в репозитории останется.')) return;
+
+        b.disabled = true;
+        b.textContent = '…';
+
+        Api.files.remove(path).then(function () {
+          return DocSync.documents.remove(path);
+        }).then(function () {
+          App.toast('Файл удалён', 'success');
+          App.reloadDocs(g);
+        }).catch(function (e) {
+          b.disabled = false;
+          b.textContent = 'Удалить';
+          App.toast('Ошибка: ' + e.message, 'error');
+        });
+      });
+    });
+  }
+
+
 
   function bindAdminEditLinks(box) {
     Array.prototype.slice.call(box.querySelectorAll('[data-goto]')).forEach(function (b) {
@@ -1337,7 +1437,12 @@
      ПОВЕРКА
      ============================================================ */
   V.poverka = function () {
-    var html = pageHead('Поверка приборов', 'Реестр средств измерений — ' + DB.poverka.length + ' приборов');
+    var actions = '';
+    if (Auth.isAdmin()) {
+      actions = '<button class="btn btn-primary" id="povAdd">Добавить прибор</button>';
+    }
+    var html = pageHead('Поверка приборов',
+      'Реестр средств измерений — ' + DB.poverka.length + ' приборов', actions);
 
     html += '<div class="card"><div class="card-body">' +
       '<div class="form-row">' +
@@ -1389,6 +1494,13 @@
         var st = DataLoader.matchStatus(p.match);
         var vs = DataLoader.validStatus(p.valid);
         var id = String(p.id || p.serial || '').trim();
+        var isAdmin = Auth.isAdmin();
+        var actCell = isAdmin
+          ? '<td class="pov-actions">' +
+            '<button class="btn btn-xs btn-ghost pov-edit" data-id="' + esc(id) + '">Изм.</button> ' +
+            '<button class="btn btn-xs btn-ghost pov-del" data-id="' + esc(id) + '">Удал.</button>' +
+            '</td>'
+          : '';
         return '<tr data-id="' + esc(id) + '" title="Двойной клик — карточка прибора">' +
           '<td class="num">' + (i + 1) + '</td>' +
           '<td>' + esc(p.name) + '</td>' +
@@ -1403,22 +1515,71 @@
             ? '<a href="' + esc(p.card) + '" target="_blank" rel="noopener" ' +
               'onclick="event.stopPropagation()">Аршин ↗</a>'
             : '—') + '</td>' +
+          actCell +
           '</tr>';
       }).join('');
 
       box.innerHTML = '<div class="table-wrap"><table class="data">' +
         '<thead><tr><th class="num">№</th><th>Наименование СИ</th><th>Зав. №</th><th>Тип</th>' +
         '<th>ГРС</th><th>Госреестр</th><th>Дата поверки</th><th>Действительна до</th>' +
-        '<th>Реестр</th><th>Аршин</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '<th>Реестр</th><th>Аршин</th>' +
+        (Auth.isAdmin() ? '<th>Действия</th>' : '') +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
         (arr.length > 300 ? '<div class="empty">Показаны первые 300 из ' + arr.length + '</div>' : '');
 
       // двойной клик по строке — карточка прибора (с поверкой, не ФГИС)
       Array.prototype.slice.call(box.querySelectorAll('tbody tr')).forEach(function (tr) {
         tr.style.cursor = 'pointer';
-        tr.addEventListener('dblclick', function () {
+        tr.addEventListener('dblclick', function (e) {
+          if (e.target.closest('button') || e.target.closest('a')) return;
           var id = tr.getAttribute('data-id');
           var dev = DataLoader.findDevice(id);
           if (dev) App.openDeviceCard(dev.id);
+        });
+      });
+
+      // кнопки редактирования и удаления
+      Array.prototype.slice.call(box.querySelectorAll('.pov-edit')).forEach(function (b) {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var id = b.getAttribute('data-id');
+          var dev = DataLoader.findDevice(id);
+          if (dev) {
+            App.openDeviceEdit(dev, function () {
+              App.reloadDevices().then(draw);
+            });
+          }
+        });
+      });
+
+      Array.prototype.slice.call(box.querySelectorAll('.pov-del')).forEach(function (b) {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var id = b.getAttribute('data-id');
+          var dev = DataLoader.findDevice(id);
+          if (!dev) return;
+          if (!confirm('Удалить прибор?\n\n' + dev.name + '\nЗав. № ' + dev.serial +
+                       '\n\nПрибор исчезнет с сайта.')) return;
+          b.disabled = true;
+          b.textContent = '…';
+          Api.devices.remove(id).then(function () {
+            App.toast('Прибор удалён', 'success');
+            return App.reloadDevices();
+          }).then(draw).catch(function (err) {
+            b.disabled = false;
+            b.textContent = 'Удал.';
+            App.toast('Ошибка: ' + err.message, 'error');
+          });
+        });
+      });
+    }
+
+    // кнопка добавления
+    var addBtn = document.getElementById('povAdd');
+    if (addBtn) {
+      addBtn.addEventListener('click', function () {
+        App.openDeviceEdit(null, function () {
+          App.reloadDevices().then(draw);
         });
       });
     }
