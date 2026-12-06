@@ -6,6 +6,16 @@
 
   var BASE_URL = 'https://111mishanya111.github.io/GRS/';
 
+  /* HTML-экранирование */
+  function esc(s) {
+    if (s === null || s === undefined) return '';
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   var TABS = [
     { id: 'home', name: 'Главная' },
     { id: 'to', name: 'ТО' },
@@ -173,6 +183,131 @@
       Views._bindRefresh = function () {
         if (typeof onDone === 'function') onDone();
       };
+    },
+
+    /* ---------- бэкап сайта ---------- */
+    openBackupModal: function () {
+      var parts = DocSync.backup.PARTS;
+      var supportFs = LocalFS.supported();
+
+      var checks = parts.map(function (p) {
+        var checked = (p.id === 'documents' || p.id === 'notes' ||
+                       p.id === 'to' || p.id === 'bindings') ? ' checked' : '';
+        return '<label class="bk-part">' +
+          '<input type="checkbox" class="bk-part-chk" data-id="' + p.id + '"' + checked + '>' +
+          '<span class="bk-part-body">' +
+          '<strong>' + esc(p.title) + '</strong>' +
+          '<span>' + esc(p.desc) + '</span>' +
+          '</span></label>';
+      }).join('');
+
+      var body =
+        '<div class="bk-section">' +
+        '<div class="bk-label">Что сохранить</div>' +
+        '<div class="bk-parts">' + checks + '</div>' +
+        '</div>' +
+        '<div class="bk-section">' +
+        '<div class="bk-label">Куда сохранить копию</div>' +
+        (supportFs
+          ? '<div class="bk-folder">' +
+            '<div id="bkFolderState" class="bk-folder-state">' +
+            'Папка не выбрана — бэкап сохранится только в облаке</div>' +
+            '<button class="btn btn-ghost btn-sm" id="bkPickFolder">Указать папку</button>' +
+            '</div>'
+          : '<div class="bk-folder-state" style="color:var(--orange)">' +
+            'Выбор папки недоступен в этом браузере. Откройте сайт в Chrome или Edge. ' +
+            'Бэкап сохранится в облаке.</div>') +
+        '</div>' +
+        '<div id="bkProgress" style="margin-top:12px"></div>';
+
+      App.openModal({
+        title: 'Создать бэкап сайта',
+        body: body,
+        wide: false,
+        footer: '<button class="btn btn-ghost" id="bkCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="bkCreate">Создать бэкап</button>',
+        after: function () {
+          var folder = null;
+
+          document.getElementById('bkCancel').addEventListener('click', App.closeModal);
+
+          var pickBtn = document.getElementById('bkPickFolder');
+          if (pickBtn) {
+            pickBtn.addEventListener('click', function () {
+              LocalFS.pickFolder(LocalFS.BACKUP_KEY).then(function (h) {
+                folder = h;
+                var st = document.getElementById('bkFolderState');
+                if (st) {
+                  st.innerHTML = '<span class="tag tag-green">Папка: ' +
+                    esc(LocalFS.folderName(h)) + '</span>';
+                }
+              }).catch(function (e) {
+                if (e && e.name === 'AbortError') return;
+                App.toast('Ошибка: ' + e.message, 'error');
+              });
+            });
+
+            // подхватываем ранее выбранную папку
+            LocalFS.loadHandle(LocalFS.BACKUP_KEY).then(function (h) {
+              if (!h) return;
+              folder = h;
+              var st = document.getElementById('bkFolderState');
+              if (st) {
+                st.innerHTML = '<span class="tag tag-green">Папка: ' +
+                  esc(LocalFS.folderName(h)) + '</span>';
+              }
+            });
+          }
+
+          document.getElementById('bkCreate').addEventListener('click', function () {
+            var chosen = {};
+            Array.prototype.slice.call(document.querySelectorAll('.bk-part-chk'))
+              .forEach(function (c) {
+                if (c.checked) chosen[c.getAttribute('data-id')] = true;
+              });
+
+            if (!Object.keys(chosen).length) {
+              return App.toast('Отметьте хотя бы один пункт', 'error');
+            }
+
+            var btn = document.getElementById('bkCreate');
+            btn.disabled = true;
+            btn.textContent = 'Создаю…';
+
+            var prog = document.getElementById('bkProgress');
+            function showProgress(text, pct) {
+              if (!prog) return;
+              if (!text) { prog.innerHTML = ''; return; }
+              var bar = '';
+              if (typeof pct === 'number') {
+                bar = '<div class="bk-bar"><div class="bk-bar-fill" style="width:' +
+                  Math.max(0, Math.min(100, pct)) + '%"></div></div>';
+              }
+              prog.innerHTML = '<div class="bk-progress-text">' + esc(text) + '</div>' + bar;
+            }
+
+            DocSync.backup.create({
+              parts: chosen,
+              folder: folder,
+              label: ''
+            }, showProgress).then(function (res) {
+              App.closeModal();
+
+              var msg = 'Бэкап создан';
+              if (res.row) msg += ' · документов: ' + res.row.files_count;
+              if (res.savedToFolder) msg += ' · сохранён в папку';
+              App.toast(msg, 'success');
+
+              if (App.currentTab === 'passwords') App.render();
+            }).catch(function (e) {
+              btn.disabled = false;
+              btn.textContent = 'Создать бэкап';
+              showProgress('');
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+        }
+      });
     },
 
     /* ---------- история бэкапов ---------- */

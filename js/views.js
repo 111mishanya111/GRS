@@ -105,11 +105,6 @@
         '<button class="btn btn-ghost" id="btnDownloadBase" disabled>Скачать базу в папку</button>' +
         '</div>' +
         '<div id="adminProgress"></div>' +
-        '<div class="page-actions" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--grey-100)">' +
-        '<button class="btn btn-primary" id="btnBackup">БЭКАП сайта</button>' +
-        '<button class="btn btn-ghost" id="btnBackupList">История бэкапов</button>' +
-        '</div>' +
-        '<div id="backupInfo" style="margin-top:10px;font-size:12px;color:var(--grey-500)"></div>' +
         '</div></div>';
     }
 
@@ -349,26 +344,7 @@
     /* ---------- 4. бэкап ---------- */
     if (backupBtn) {
       backupBtn.addEventListener('click', function () {
-        backupBtn.disabled = true;
-        progress('Создаю бэкап…');
-        DocSync.backup.create('').then(function (row) {
-          backupBtn.disabled = false;
-          progress('');
-          if (row) {
-            App.toast('Бэкап создан: файлов ' + row.files_count, 'success');
-            if (backupInfo) {
-              backupInfo.textContent = 'Последний бэкап: ' +
-                new Date(row.created_at).toLocaleString('ru-RU') +
-                ' · документов: ' + row.files_count;
-            }
-          } else {
-            App.toast('Бэкап создан', 'success');
-          }
-        }).catch(function (e) {
-          backupBtn.disabled = false;
-          progress('');
-          App.toast('Ошибка бэкапа: ' + e.message, 'error');
-        });
+        App.openBackupModal();
       });
     }
 
@@ -1916,6 +1892,22 @@
       '<div id="sbStatus" style="margin-top:10px;font-size:12px"></div>' +
       '</div></div>';
 
+    // Бэкап сайта
+    html += '<div class="card"><div class="card-head">' +
+      '<div class="card-title">Бэкап сайта</div>' +
+      '<span class="tag tag-green">восстановление</span></div>' +
+      '<div class="card-body">' +
+      '<p style="font-size:12.5px;color:var(--grey-700);margin-bottom:14px;line-height:1.6">' +
+      'Создаёт снимок данных сайта: документы, замечания, записи ТО, привязки и настройки. ' +
+      'Можно выбрать, что сохранять, и указать папку на компьютере для копии файлов.' +
+      '</p>' +
+      '<div class="page-actions">' +
+      '<button class="btn btn-primary" id="btnBackup">Создать бэкап</button>' +
+      '<button class="btn btn-ghost" id="btnBackupList">История бэкапов</button>' +
+      '</div>' +
+      '<div id="backupInfo" style="margin-top:12px;font-size:12px;color:var(--grey-500)"></div>' +
+      '</div></div>';
+
     html += '<div class="card"><div class="card-body" style="font-size:12px;color:var(--grey-500)">' +
       'Пароли ролей сохраняются в браузере и действуют на этом устройстве. ' +
       'Замечания, фото и записи ТО хранятся в облаке.' +
@@ -1999,6 +1991,38 @@
               '<span style="color:var(--red)">' + esc(res.error || '') + '</span>';
           }
         });
+      });
+    }
+
+    /* ---------- бэкап ---------- */
+    var bkBtn = document.getElementById('btnBackup');
+    if (bkBtn) {
+      bkBtn.addEventListener('click', function () {
+        App.openBackupModal();
+      });
+    }
+
+    var bkList = document.getElementById('btnBackupList');
+    if (bkList) {
+      bkList.addEventListener('click', function () {
+        App.openBackupList();
+      });
+    }
+
+    var info = document.getElementById('backupInfo');
+    if (info) {
+      DocSync.backup.list().then(function (rows) {
+        if (rows && rows.length) {
+          var r = rows[0];
+          info.textContent = 'Последний бэкап: ' +
+            new Date(r.created_at).toLocaleString('ru-RU') +
+            ' · документов: ' + r.files_count +
+            ' · размер: ' + Math.round((r.size_bytes || 0) / 1024) + ' КБ';
+        } else {
+          info.textContent = 'Бэкапов пока нет';
+        }
+      }).catch(function () {
+        info.textContent = '';
       });
     }
   };

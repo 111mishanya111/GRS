@@ -675,6 +675,115 @@ table.data a:hover { text-decoration: underline; }
   to   { opacity: 1; transform: translate(-50%, 0); }
 }
 
+/* ==================== БЭКАП ==================== */
+
+.bk-section {
+  margin-bottom: 20px;
+}
+
+.bk-section:last-child {
+  margin-bottom: 0;
+}
+
+.bk-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--grey-700);
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  margin-bottom: 10px;
+}
+
+.bk-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bk-part {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1.5px solid var(--grey-200);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+
+.bk-part:hover {
+  border-color: var(--accent);
+  background: var(--grey-50);
+}
+
+.bk-part input[type="checkbox"] {
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.bk-part-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bk-part-body strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.bk-part-body span {
+  font-size: 11.5px;
+  color: var(--grey-500);
+}
+
+.bk-part:has(input:checked) {
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+
+.bk-folder {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--grey-300);
+  border-radius: var(--radius-sm);
+  background: var(--grey-50);
+}
+
+.bk-folder-state {
+  flex: 1;
+  min-width: 200px;
+  font-size: 12.5px;
+  color: var(--grey-500);
+}
+
+.bk-progress-text {
+  font-size: 12px;
+  color: var(--grey-700);
+  margin-bottom: 6px;
+}
+
+.bk-bar {
+  height: 6px;
+  background: var(--grey-100);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bk-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width .2s;
+}
+
 /* ==================== ВЫБОР ДОКУМЕНТОВ ДЛЯ ПРИВЯЗКИ ==================== */
 
 .bp-head {

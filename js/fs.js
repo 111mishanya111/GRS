@@ -18,6 +18,7 @@
   var DB_NAME = 'grs-fs';
   var STORE = 'handles';
   var KEY = 'root';
+  var BACKUP_KEY = 'backup';
 
   /* ---------- поддержка API ---------- */
   function supported() {
@@ -37,33 +38,36 @@
     });
   }
 
-  function saveHandle(handle) {
+  function saveHandle(handle, key) {
+    key = key || KEY;
     return idb().then(function (db) {
       return new Promise(function (resolve, reject) {
         var tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).put(handle, KEY);
+        tx.objectStore(STORE).put(handle, key);
         tx.oncomplete = function () { resolve(true); };
         tx.onerror = function () { reject(tx.error); };
       });
     });
   }
 
-  function loadHandle() {
+  function loadHandle(key) {
+    key = key || KEY;
     return idb().then(function (db) {
       return new Promise(function (resolve) {
         var tx = db.transaction(STORE, 'readonly');
-        var req = tx.objectStore(STORE).get(KEY);
+        var req = tx.objectStore(STORE).get(key);
         req.onsuccess = function () { resolve(req.result || null); };
         req.onerror = function () { resolve(null); };
       });
     });
   }
 
-  function clearHandle() {
+  function clearHandle(key) {
+    key = key || KEY;
     return idb().then(function (db) {
       return new Promise(function (resolve) {
         var tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).delete(KEY);
+        tx.objectStore(STORE).delete(key);
         tx.oncomplete = function () { resolve(true); };
         tx.onerror = function () { resolve(false); };
       });
@@ -71,15 +75,19 @@
   }
 
   /* ---------- выбор папки ---------- */
-  function pickFolder() {
+  function pickFolder(key, label) {
     if (!supported()) {
       return Promise.reject(new Error(
         'Браузер не поддерживает выбор папки. Откройте сайт в Chrome или Edge.'));
     }
-    return global.showDirectoryPicker({ mode: 'readwrite', id: 'grs-root' })
-      .then(function (handle) {
-        return saveHandle(handle).then(function () { return handle; });
-      });
+    key = key || KEY;
+    return global.showDirectoryPicker({
+      mode: 'readwrite',
+      id: 'grs-' + key,
+      startIn: 'documents'
+    }).then(function (handle) {
+      return saveHandle(handle, key).then(function () { return handle; });
+    });
   }
 
   /* ---------- проверка разрешения ---------- */
@@ -244,6 +252,7 @@
     readAll: readAll,
     removeFile: removeFile,
     folderName: folderName,
-    STRUCTURE: STRUCTURE
+    STRUCTURE: STRUCTURE,
+    BACKUP_KEY: BACKUP_KEY
   };
 })(window);
