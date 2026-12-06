@@ -1036,17 +1036,20 @@
     var items = devices.map(function (d) {
       var id = String(d.id || d.serial || '').trim();
       var url = deviceUrl(id);
-      var qr = QRCodeGen.generate(url, 'M');
-      var svg = qr ? QRCodeGen.toSVG(qr, { scale: 3, margin: 2 }) : '';
-      return '<div class="qr-item">' + svg +
+      // уровень L — меньше модулей (29×29 вместо 33×33), крупнее квадрат
+      var qr = QRCodeGen.generate(url, 'L');
+      // margin 4 — тихая зона по стандарту ISO 18004
+      var svg = qr ? QRCodeGen.toSVG(qr, { scale: 6, margin: 4 }) : '';
+      var note = qr ? '' : '<div style="color:#C62828;font-size:10px">ошибка генерации</div>';
+      return '<div class="qr-item">' + svg + note +
         '<div class="qr-caption">' +
         '<strong>' + esc(d.type || '—') + '</strong>' +
-        '<span class="qr-serial">' + esc(d.serial || id) + '</span><br>' +
-        esc(d.gosreestr || '') +
+        '<span class="qr-serial">' + esc(d.serial || id) + '</span>' +
+        '<div class="qr-url">' + esc(url) + '</div>' +
         '</div></div>';
     }).join('');
 
-    var body = '<div class="qr-grid">' + items + '</div>';
+    var body = '<div class="qr-grid' + (forPrint ? ' qr-print' : '') + '">' + items + '</div>';
     return {
       title: forPrint ? 'Печать QR кодов (' + devices.length + ')' : 'QR-код прибора',
       body: body,

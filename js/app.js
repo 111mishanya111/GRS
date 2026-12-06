@@ -180,12 +180,14 @@
 
       box.classList.toggle('wide', !!cfg.wide);
       modal.classList.remove('hidden');
+      document.body.classList.add('modal-open');
 
       if (cfg.after) setTimeout(cfg.after, 30);
     },
 
     closeModal: function () {
       document.getElementById('modal').classList.add('hidden');
+      document.body.classList.remove('modal-open');
     },
 
     /* ---------- уведомления ---------- */

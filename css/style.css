@@ -679,7 +679,7 @@ table.data a:hover { text-decoration: underline; }
 
 .qr-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 14px;
 }
 
@@ -692,21 +692,43 @@ table.data a:hover { text-decoration: underline; }
   page-break-inside: avoid;
 }
 
-.qr-item svg { width: 100%; height: auto; display: block; }
+.qr-item svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
 
 .qr-caption {
-  margin-top: 7px;
-  font-size: 9.5px;
-  line-height: 1.3;
+  margin-top: 8px;
+  font-size: 10px;
+  line-height: 1.35;
   color: var(--text);
 }
 
-.qr-caption strong { display: block; font-size: 10.5px; margin-bottom: 1px; }
+.qr-caption strong {
+  display: block;
+  font-size: 10.5px;
+  margin-bottom: 2px;
+  font-weight: 700;
+}
 
 .qr-caption .qr-serial {
   font-family: ui-monospace, Consolas, monospace;
   color: var(--blue);
   font-weight: 700;
+  font-size: 12px;
+  letter-spacing: .3px;
+}
+
+.qr-url {
+  margin-top: 4px;
+  font-size: 7px;
+  line-height: 1.25;
+  color: var(--grey-500);
+  word-break: break-all;
+  font-family: ui-monospace, Consolas, monospace;
 }
 
 /* карточка прибора */
@@ -802,18 +824,59 @@ table.data a:hover { text-decoration: underline; }
   .card-head { border: none; padding: 0 0 10px; }
   .card-body { padding: 0; }
 
-  .qr-grid {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6mm;
+  /* модальное окно при печати — только если оно открыто */
+  .modal:not(.hidden) {
+    position: static !important;
+    background: none !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  /* при открытом окне печатаем только его содержимое */
+  body.modal-open #app,
+  body.modal-open .login-screen {
+    display: none !important;
+  }
+
+  .modal:not(.hidden) .modal-box {
+    max-width: none !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    animation: none !important;
+  }
+
+  .modal:not(.hidden) .modal-body {
+    padding: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  /* 3 QR в ряд — модуль ~1.6 мм, надёжно сканируется */
+  .qr-grid,
+  .qr-grid.qr-print {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 4mm !important;
   }
 
   .qr-item {
-    border: 1px dashed #999;
-    padding: 3mm;
+    border: none !important;
+    padding: 0 !important;
+    background: #fff !important;
   }
 
-  .qr-caption { font-size: 8pt; }
-  .qr-caption strong { font-size: 8.5pt; }
+  /* белая рамка вокруг QR = тихая зона при печати */
+  .qr-item svg {
+    width: 100% !important;
+    height: auto !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  .qr-caption { margin-top: 1.5mm; font-size: 7.5pt; }
+  .qr-caption strong { font-size: 7.5pt; }
+  .qr-caption .qr-serial { font-size: 9pt; }
+  .qr-url { font-size: 5.5pt; margin-top: 0.8mm; }
 
   table.data thead th {
     background: #004C97 !important;
