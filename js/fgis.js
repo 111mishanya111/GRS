@@ -269,8 +269,51 @@
       });
   }
 
+  /* ---------- выбор файлов с доступом к удалению ---------- */
+  /* showOpenFilePicker возвращает handle — после обработки
+     файл можно удалить с диска через handle.remove() */
+  function pickZipFiles() {
+    if (typeof global.showOpenFilePicker !== 'function') {
+      return Promise.resolve({ files: [], supported: false });
+    }
+    return global.showOpenFilePicker({
+      multiple: true,
+      types: [{
+        description: 'Файлы ФГИС',
+        accept: {
+          'application/zip': ['.zip'],
+          'text/csv': ['.csv']
+        }
+      }]
+    }).then(function (handles) {
+      return Promise.all(handles.map(function (h) {
+        return h.getFile().then(function (f) {
+          return { file: f, handle: h, name: f.name, size: f.size };
+        });
+      }));
+    }).then(function (entries) {
+      return { files: entries, supported: true };
+    });
+  }
+
+  /* ---------- удаление файла с диска ---------- */
+  function removeFileEntry(entry) {
+    if (!entry || !entry.handle || typeof entry.handle.remove !== 'function') {
+      return Promise.resolve({ ok: false, reason: 'нет доступа к файлу' });
+    }
+    return entry.handle.remove()
+      .then(function () { return { ok: true }; })
+      .catch(function (e) {
+        return { ok: false, reason: e && e.name === 'NotAllowedError'
+          ? 'нет разрешения'
+          : (e && e.message) || 'ошибка' };
+      });
+  }
+
   global.FgisLocal = {
     COL: COL,
+    pickZipFiles: pickZipFiles,
+    removeFileEntry: removeFileEntry,
     normSerial: normSerial,
     parseLine: parseLine,
     scanCsv: scanCsv,
