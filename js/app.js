@@ -30,6 +30,14 @@
       bindModal();
 
       var role = Auth.current();
+
+      // карточка прибора по QR открывается без входа —
+      // наклейку сканируют с телефона, пароля под рукой нет
+      if (App.isDeviceLink()) {
+        App.showApp();
+        return;
+      }
+
       if (role) {
         App.showApp();
       } else {
@@ -37,6 +45,13 @@
       }
 
       window.addEventListener('hashchange', App.route);
+    },
+
+    /* ссылка ведёт на карточку прибора: #/si/<id> */
+    isDeviceLink: function () {
+      var hash = location.hash.replace(/^#\/?/, '');
+      var parts = hash.split('/');
+      return parts[0] === 'si' && !!parts[1];
     },
 
     /* ---------- вход ---------- */
@@ -58,10 +73,32 @@
 
     renderNav: function () {
       var role = Auth.current();
-      if (!role) return;
+      var navBox = document.getElementById('topbarNav');
+      var badge = document.getElementById('roleBadge');
+      var logout = document.getElementById('logoutBtn');
 
-      document.getElementById('roleBadge').textContent = role.title;
-      document.getElementById('roleBadge').className = 'role-badge ' + role.cls;
+      if (!role) {
+        // карточку по QR смотрят без входа
+        navBox.innerHTML = '';
+        badge.textContent = '';
+        badge.className = 'role-badge hidden';
+        if (logout) {
+          logout.textContent = 'Войти';
+          logout.onclick = function () {
+            location.hash = '';
+            App.showLogin();
+          };
+        }
+        return;
+      }
+
+      if (logout) {
+        logout.textContent = 'Выйти';
+        logout.onclick = null;
+      }
+
+      badge.textContent = role.title;
+      badge.className = 'role-badge ' + role.cls;
 
       var nav = TABS.filter(function (t) {
         return role.tabs.indexOf(t.id) !== -1;
@@ -70,7 +107,7 @@
           '" data-tab="' + t.id + '">' + t.name + '</button>';
       }).join('');
 
-      document.getElementById('topbarNav').innerHTML = nav;
+      navBox.innerHTML = nav;
 
       Array.prototype.slice.call(document.querySelectorAll('.nav-link')).forEach(function (b) {
         b.addEventListener('click', function () {
@@ -159,6 +196,12 @@
         b._bound = true;
         b.addEventListener('click', function () {
           var t = b.getAttribute('data-goto');
+          if (!Auth.current()) {
+            // карточку смотрят без входа — предлагаем войти
+            location.hash = '';
+            App.showLogin();
+            return;
+          }
           if (t && Auth.can(t)) App.go(t);
         });
       });
