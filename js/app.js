@@ -147,6 +147,24 @@
         ' · обновлено: ' + (DB.meta.built || '—');
     },
 
+    /* ---------- карточка прибора ---------- */
+    /* Показывает карточку в модальном окне (двойной клик по строке) */
+    openDeviceCard: function (id) {
+      var html = Views.siCard(id);
+      App.openModal({
+        title: 'Карточка прибора',
+        body: html,
+        wide: false,
+        footer: '<button class="btn btn-ghost" id="cardClose2">Закрыть</button>',
+        after: function () {
+          var c1 = document.getElementById('siClose');
+          if (c1) c1.addEventListener('click', App.closeModal);
+          var c2 = document.getElementById('cardClose2');
+          if (c2) c2.addEventListener('click', App.closeModal);
+        }
+      });
+    },
+
     /* ---------- роутинг ---------- */
     route: function () {
       // карточка прибора: ?si=<id> или #/si/<id>

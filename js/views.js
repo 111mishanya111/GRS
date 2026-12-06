@@ -811,7 +811,9 @@
           '<td>' + esc(p.date) + '</td>' +
           '<td><span class="tag ' + vs.cls + '">' + esc(p.valid || '—') + '</span></td>' +
           '<td><span class="tag ' + st.cls + '">' + esc(st.label) + '</span></td>' +
-          '<td>' + (p.card ? '<a href="' + esc(p.card) + '" target="_blank">Карточка</a>' : '—') + '</td>' +
+          '<td>' + (p.card && /^https?:/i.test(p.card)
+            ? '<a href="' + esc(p.card) + '" target="_blank" rel="noopener">Аршин ↗</a>'
+            : '—') + '</td>' +
           '</tr>';
       }).join('');
 
@@ -992,7 +994,9 @@
           '<td>' + esc(p.date) + '</td>' +
           '<td><span class="tag ' + vs.cls + '">' + esc(p.valid || '—') + '</span></td>' +
           '<td class="mono">' + esc(p.cert) + '</td>' +
-          '<td>' + (p.card ? '<a href="' + esc(p.card) + '" target="_blank">Карточка</a>' : '—') + '</td>' +
+          '<td>' + (p.card && /^https?:/i.test(p.card)
+            ? '<a href="' + esc(p.card) + '" target="_blank" rel="noopener">Аршин ↗</a>'
+            : '—') + '</td>' +
           (canQR ? '<td>' + qrBtn + '</td>' : '') +
           '</tr>';
       }).join('');
@@ -1000,7 +1004,7 @@
       var head = '<tr>' + (canQR ? '<th class="chk"></th>' : '') +
         '<th class="num">№</th><th>Наименование СИ</th><th>Зав. №</th>' +
         '<th>Тип СИ</th><th>Госреестр</th><th>Дата поверки</th><th>Действительна до</th>' +
-        '<th>Свидетельство</th><th>Карточка</th>' +
+        '<th>Свидетельство</th><th>ФГИС Аршин</th>' +
         (canQR ? '<th>QR</th>' : '') + '</tr>';
 
       document.getElementById('siTable').innerHTML =
@@ -1018,11 +1022,23 @@
       });
 
       Array.prototype.slice.call(document.querySelectorAll('.si-qr-one')).forEach(function (b) {
-        b.addEventListener('click', function () {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
           var id = b.getAttribute('data-id');
           var dev = DataLoader.findDevice(id);
           if (dev) App.openQRModal([dev]);
         });
+      });
+
+      // двойной клик по строке — карточка прибора
+      Array.prototype.slice.call(document.querySelectorAll('#siTable tbody tr')).forEach(function (tr) {
+        tr.addEventListener('dblclick', function () {
+          var id = tr.getAttribute('data-id');
+          var dev = DataLoader.findDevice(id);
+          if (dev) App.openDeviceCard(dev.id);
+        });
+        tr.style.cursor = 'pointer';
+        tr.title = 'Двойной клик — карточка прибора';
       });
 
       function updateSelected() {
@@ -1184,10 +1200,14 @@
     var statusRow = '<div class="si-row"><div class="si-label">Статус</div>' +
       '<div class="si-value"><span class="tag ' + vs.cls + '">' + esc(vs.label) + '</span></div></div>';
 
-    var cardLink = d.card
-      ? '<div class="si-row"><div class="si-label">Карточка ФГИС</div>' +
-        '<div class="si-value"><a href="' + esc(d.card) + '" target="_blank">Открыть карточку</a></div></div>'
-      : '';
+        var cardLink = d.card && /^https?:/i.test(d.card)
+      ? '<div class="si-row"><div class="si-label">ФГИС «Аршин»</div>' +
+        '<div class="si-value">' +
+        '<a class="si-fgis" href="' + esc(d.card) + '" target="_blank" rel="noopener">' +
+        'Открыть карточку в Аршине ↗</a></div></div>'
+      : '<div class="si-row"><div class="si-label">ФГИС «Аршин»</div>' +
+        '<div class="si-value" style="color:var(--grey-500);font-weight:400">' +
+        'ссылка не указана в базе</div></div>';
 
     return '<div class="si-card-wrap">' +
       '<button class="si-close" id="siClose" title="Закрыть" aria-label="Закрыть">&times;</button>' +
