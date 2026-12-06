@@ -88,20 +88,28 @@
     var adminDocs = '';
     if (Auth.isAdmin()) {
       adminDocs =
-        '<div class="card"><div class="card-head">' +
-        '<div class="card-title">База документов — редактирование</div>' +
+        '<div class="card" id="adminDocsCard">' +
+        '<div class="card-head">' +
+        '<div class="card-title">База документов — локальная папка</div>' +
         '<span class="tag tag-orange">только админ</span>' +
         '</div><div class="card-body">' +
-        '<p style="font-size:12.5px;color:var(--grey-700);line-height:1.6;margin-bottom:14px">' +
-        'Все регламенты, ППР, техкарты, инструкции и акты хранятся в репозитории сайта. ' +
-        'Там их можно заменить и отредактировать — изменения появятся на сайте через 1–2 минуты.' +
+        '<p style="font-size:12.5px;color:var(--grey-700);line-height:1.6;margin-bottom:16px">' +
+        'Выберите папку на компьютере — сайт создаст в ней структуру базы. ' +
+        'Дальше меняйте файлы прямо на диске: заменяйте, добавляйте, удаляйте. ' +
+        'Когда закончите — нажмите «Синхронизация», и всё уйдёт на сервер.' +
         '</p>' +
-        '<div class="page-actions">' +
-        '<a class="btn btn-primary" href="' + DOCS_REPO_URL + '" target="_blank" rel="noopener" ' +
-        'style="text-decoration:none">Открыть базу документов</a>' +
-        '<a class="btn btn-ghost" href="' + DOCS_UPLOAD_URL + '" target="_blank" rel="noopener" ' +
-        'style="text-decoration:none">Загрузить файл</a>' +
+        '<div id="adminFolderState" style="margin-bottom:14px"></div>' +
+        '<div class="page-actions" style="margin-bottom:14px">' +
+        '<button class="btn btn-primary" id="btnPickFolder">Указать локальную папку</button>' +
+        '<button class="btn btn-accent" id="btnSync" disabled>Синхронизация с локальной папкой</button>' +
+        '<button class="btn btn-ghost" id="btnDownloadBase" disabled>Скачать базу в папку</button>' +
         '</div>' +
+        '<div id="adminProgress"></div>' +
+        '<div class="page-actions" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--grey-100)">' +
+        '<button class="btn btn-primary" id="btnBackup">БЭКАП сайта</button>' +
+        '<button class="btn btn-ghost" id="btnBackupList">История бэкапов</button>' +
+        '</div>' +
+        '<div id="backupInfo" style="margin-top:10px;font-size:12px;color:var(--grey-500)"></div>' +
         '</div></div>';
     }
 
@@ -142,6 +150,245 @@
       '<div class="section-name" style="font-size:26px;color:var(--blue)">' + esc(value) + '</div>' +
       '<div class="section-desc">' + esc(label) + '</div></div>';
   }
+
+  /* ============================================================
+     ПАНЕЛЬ АДМИНИСТРАТОРА: локальная папка, синхронизация, бэкап
+     ============================================================ */
+  var fsHandle = null;
+
+  V.afterHome = function () {
+    if (!Auth.isAdmin()) return;
+
+    var pickBtn = document.getElementById('btnPickFolder');
+    var syncBtn = document.getElementById('btnSync');
+    var dlBtn = document.getElementById('btnDownloadBase');
+    var stateBox = document.getElementById('adminFolderState');
+    var progBox = document.getElementById('adminProgress');
+    var backupBtn = document.getElementById('btnBackup');
+    var backupListBtn = document.getElementById('btnBackupList');
+    var backupInfo = document.getElementById('backupInfo');
+
+    if (!pickBtn) return;
+
+    /* ---------- состояние папки ---------- */
+    function showState(text, tone) {
+      if (!stateBox) return;
+      var cls = tone === 'ok' ? 'tag-green' : tone === 'warn' ? 'tag-orange' : 'tag-grey';
+      stateBox.innerHTML = '<span class="tag ' + cls + '">' + esc(text) + '</span>';
+    }
+
+    function setEnabled(on) {
+      if (syncBtn) syncBtn.disabled = !on;
+      if (dlBtn) dlBtn.disabled = !on;
+    }
+
+    function progress(text, pct) {
+      if (!progBox) return;
+      if (!text) { progBox.innerHTML = ''; return; }
+      var bar = '';
+      if (typeof pct === 'number') {
+        bar = '<div style="margin-top:6px;height:6px;background:var(--grey-100);' +
+              'border-radius:3px;overflow:hidden">' +
+              '<div style="height:100%;width:' + Math.max(0, Math.min(100, pct)) +
+              '%;background:var(--accent);transition:width .2s"></div></div>';
+      }
+      progBox.innerHTML = '<div style="font-size:12px;color:var(--grey-700);margin-bottom:2px">' +
+        esc(text) + '</div>' + bar;
+    }
+
+    /* ---------- поддержка API ---------- */
+    if (!LocalFS.supported()) {
+      showState('Браузер не поддерживает выбор папки — откройте сайт в Chrome или Edge', 'warn');
+      pickBtn.disabled = true;
+      if (syncBtn) syncBtn.disabled = true;
+      if (dlBtn) dlBtn.disabled = true;
+    } else {
+      LocalFS.loadHandle().then(function (h) {
+        if (!h) { showState('Папка не выбрана', 'grey'); return; }
+        fsHandle = h;
+        showState('Папка: ' + LocalFS.folderName(h), 'ok');
+        setEnabled(true);
+      });
+    }
+
+    /* ---------- 1. выбрать папку ---------- */
+    pickBtn.addEventListener('click', function () {
+      progress('Выбор папки…');
+      LocalFS.pickFolder().then(function (h) {
+        fsHandle = h;
+        progress('Создаю структуру базы…');
+        return LocalFS.createStructure(h).then(function () { return h; });
+      }).then(function (h) {
+        showState('Папка: ' + LocalFS.folderName(h), 'ok');
+        setEnabled(true);
+        progress('');
+        App.toast('Папка создана: ' + LocalFS.folderName(h), 'success');
+      }).catch(function (e) {
+        progress('');
+        if (e && e.name === 'AbortError') { App.toast('Выбор папки отменён'); return; }
+        App.toast('Ошибка: ' + e.message, 'error');
+      });
+    });
+
+    /* ---------- 2. скачать базу в папку ---------- */
+    if (dlBtn) {
+      dlBtn.addEventListener('click', function () {
+        if (!fsHandle) return App.toast('Сначала выберите папку', 'error');
+        dlBtn.disabled = true;
+        progress('Загружаю список документов…');
+
+        DocSync.documents.list().then(function (docs) {
+          if (!docs.length) {
+            // сервер пуст — берём файлы из репозитория сайта
+            return downloadFromRepo();
+          }
+          return downloadFromServer(docs);
+        }).then(function (n) {
+          progress('');
+          dlBtn.disabled = false;
+          App.toast('Скачано файлов: ' + n, 'success');
+        }).catch(function (e) {
+          progress('');
+          dlBtn.disabled = false;
+          App.toast('Ошибка: ' + e.message, 'error');
+        });
+
+        function downloadFromServer(docs) {
+          var done = 0;
+          return docs.reduce(function (chain, d) {
+            return chain.then(function () {
+              var url = DocSync.documents.publicUrl(d.storage_path);
+              return fetch(url).then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.blob();
+              }).then(function (blob) {
+                return LocalFS.writeFile(fsHandle, d.path, blob);
+              }).then(function () {
+                done++;
+                progress('Скачивание ' + done + ' из ' + docs.length + ': ' + d.name,
+                         done * 100 / docs.length);
+              }).catch(function () { /* пропускаем сбойный файл */ });
+            });
+          }, Promise.resolve()).then(function () { return done; });
+        }
+
+        function downloadFromRepo() {
+          // список файлов из статической папки docs
+          var list = [];
+          DB.tkFiles.forEach(function (f) { list.push({ path: 'tk/' + f, url: 'docs/tk/' + encodeURIComponent(f) }); });
+          Object.keys(DB.instrFiles).forEach(function (k) {
+            var f = DB.instrFiles[k];
+            list.push({ path: 'instructions/' + f, url: 'docs/instructions/' + encodeURIComponent(f) });
+          });
+          list.push({ path: 'regulations/Регламенты по ГРС.xlsx',
+                      url: 'docs/regulations/' + encodeURIComponent('Регламенты по ГРС.xlsx') });
+          list.push({ path: 'regulations/ППР КИПиА на ГРС.xlsx',
+                      url: 'docs/regulations/' + encodeURIComponent('ППР КИПиА на ГРС.xlsx') });
+
+          var done = 0;
+          return list.reduce(function (chain, item) {
+            return chain.then(function () {
+              return fetch(item.url).then(function (r) {
+                if (!r.ok) throw new Error('нет файла');
+                return r.blob();
+              }).then(function (blob) {
+                return LocalFS.writeFile(fsHandle, item.path, blob);
+              }).then(function () {
+                done++;
+                progress('Скачивание ' + done + ' из ' + list.length, done * 100 / list.length);
+              }).catch(function () {});
+            });
+          }, Promise.resolve()).then(function () { return done; });
+        }
+      });
+    }
+
+    /* ---------- 3. синхронизация ---------- */
+    if (syncBtn) {
+      syncBtn.addEventListener('click', function () {
+        if (!fsHandle) return App.toast('Сначала выберите папку', 'error');
+
+        syncBtn.disabled = true;
+        progress('Проверяю доступ к папке…');
+
+        LocalFS.ensurePermission(fsHandle, true).then(function (ok) {
+          if (!ok) throw new Error('нет доступа к папке — выберите её заново');
+          progress('Читаю файлы из папки…');
+          return LocalFS.readAll(fsHandle, function (n, path) {
+            progress('Найдено файлов: ' + n + ' — ' + path);
+          });
+        }).then(function (files) {
+          if (!files.length) throw new Error('в папке нет файлов для синхронизации');
+          progress('Загружаю на сервер: 0 из ' + files.length, 0);
+
+          return DocSync.documents.sync(files, function (i, total, path, stage) {
+            progress(stage + ' ' + i + ' из ' + total + ': ' + path, i * 100 / total);
+          });
+        }).then(function (stats) {
+          progress('');
+          syncBtn.disabled = false;
+
+          var msg = 'Добавлено: ' + stats.added +
+                    ', обновлено: ' + stats.updated +
+                    ', без изменений: ' + stats.skipped +
+                    ', удалено: ' + stats.removed;
+          App.toast(msg, 'success');
+
+          if (stats.errors && stats.errors.length) {
+            progress('Ошибки (' + stats.errors.length + '): ' +
+                     stats.errors.slice(0, 3).join('; '));
+          }
+        }).catch(function (e) {
+          progress('');
+          syncBtn.disabled = false;
+          App.toast('Ошибка: ' + e.message, 'error');
+        });
+      });
+    }
+
+    /* ---------- 4. бэкап ---------- */
+    if (backupBtn) {
+      backupBtn.addEventListener('click', function () {
+        backupBtn.disabled = true;
+        progress('Создаю бэкап…');
+        DocSync.backup.create('').then(function (row) {
+          backupBtn.disabled = false;
+          progress('');
+          if (row) {
+            App.toast('Бэкап создан: файлов ' + row.files_count, 'success');
+            if (backupInfo) {
+              backupInfo.textContent = 'Последний бэкап: ' +
+                new Date(row.created_at).toLocaleString('ru-RU') +
+                ' · документов: ' + row.files_count;
+            }
+          } else {
+            App.toast('Бэкап создан', 'success');
+          }
+        }).catch(function (e) {
+          backupBtn.disabled = false;
+          progress('');
+          App.toast('Ошибка бэкапа: ' + e.message, 'error');
+        });
+      });
+    }
+
+    /* ---------- 5. история бэкапов ---------- */
+    if (backupListBtn) {
+      backupListBtn.addEventListener('click', function () {
+        App.openBackupList();
+      });
+    }
+
+    /* последний бэкап в подписи */
+    DocSync.backup.list().then(function (rows) {
+      if (rows && rows.length && backupInfo) {
+        var r = rows[0];
+        backupInfo.textContent = 'Последний бэкап: ' +
+          new Date(r.created_at).toLocaleString('ru-RU') +
+          ' · документов: ' + r.files_count;
+      }
+    }).catch(function () {});
+  };
 
   /* ============================================================
      ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ
@@ -413,10 +660,50 @@
       App.go('si', { grs: g });
     });
 
-    if (sel.value) drawDocs(sel.value);
+    // сначала подтягиваем манифест синхронизированных файлов,
+    // чтобы ссылки вели на актуальные версии из Storage
+    loadManifest().then(function () {
+      if (sel.value) drawDocs(sel.value);
+    });
   };
 
   /* ---------- файловые ссылки ---------- */
+  /* Манифест синхронизированных документов (Supabase).
+     Если файл есть в манифесте — ссылка ведёт на Storage,
+     иначе используется статическая папка docs/ сайта. */
+  var docsManifest = null;
+  var docsManifestPromise = null;
+
+  function loadManifest() {
+    if (docsManifest) return Promise.resolve(docsManifest);
+    if (docsManifestPromise) return docsManifestPromise;
+
+    docsManifestPromise = DocSync.documents.list().then(function (rows) {
+      docsManifest = {};
+      (rows || []).forEach(function (r) { docsManifest[r.path] = r; });
+      return docsManifest;
+    }).catch(function () {
+      docsManifest = {};
+      return docsManifest;
+    });
+    return docsManifestPromise;
+  }
+
+  /* путь в манифесте → публичный URL или null */
+  function manifestUrl(path) {
+    if (!docsManifest || !path) return null;
+    var row = docsManifest[path];
+    return row ? DocSync.documents.publicUrl(row.storage_path) : null;
+  }
+
+  /* ссылка на файл: сначала Storage, потом статика */
+  function docLink(manifestPath, staticUrl, label) {
+    var url = manifestUrl(manifestPath) || staticUrl;
+    if (!url) return '<span style="color:var(--grey-500)">нет файла</span>';
+    return '<a href="' + esc(url) + '" target="_blank" rel="noopener">' +
+           esc(label || 'Открыть') + '</a>';
+  }
+
   function docUrl(relPath) {
     // "Инструкции по эксплуатации\X.pdf" -> "docs/instructions/X.pdf"
     var p = String(relPath).replace(/\\/g, '/');
@@ -456,13 +743,13 @@
 
     h += '<tr><td class="num">1</td><td>Регламент эксплуатации</td>' +
       '<td>Утверждённый регламент по этой ГРС</td>' +
-      '<td><a href="docs/regulations/' + encodeURIComponent('Регламенты по ГРС.xlsx') +
-      '" target="_blank">Открыть</a></td></tr>';
+      '<td>' + docLink('regulations/Регламенты по ГРС.xlsx',
+        'docs/regulations/' + encodeURIComponent('Регламенты по ГРС.xlsx')) + '</td></tr>';
 
     h += '<tr><td class="num">2</td><td>График ТО и ППР</td>' +
       '<td>Годовой график планово-предупредительных работ</td>' +
-      '<td><a href="docs/regulations/' + encodeURIComponent('ППР КИПиА на ГРС.xlsx') +
-      '" target="_blank">Открыть</a></td></tr>';
+      '<td>' + docLink('regulations/ППР КИПиА на ГРС.xlsx',
+        'docs/regulations/' + encodeURIComponent('ППР КИПиА на ГРС.xlsx')) + '</td></tr>';
 
     h += '</tbody></table></div></div></div>';
 
@@ -475,7 +762,7 @@
       tks.forEach(function (t) {
         var f = tkFile(t.num);
         var link = f
-          ? '<a href="docs/tk/' + encodeURIComponent(f) + '" target="_blank">Открыть</a>'
+          ? docLink('tk/' + f, 'docs/tk/' + encodeURIComponent(f))
           : '<span style="color:var(--grey-500)">нет файла</span>';
         h += '<tr><td class="num">' + esc(t.num) + '</td><td>' + esc(t.name) + '</td>' +
           '<td>' + link + '</td></tr>';
@@ -494,8 +781,8 @@
         var alt = 'Инструкция по эксплуатации  ' + nm + '.pdf';
         var real = (DB.instrFiles && DB.instrFiles[nm]) || alt;
         h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(nm) + '</td>' +
-          '<td><a href="docs/instructions/' + encodeURIComponent(real) +
-          '" target="_blank">Открыть</a></td></tr>';
+          '<td>' + docLink('instructions/' + real,
+            'docs/instructions/' + encodeURIComponent(real)) + '</td></tr>';
       });
       h += '</tbody></table></div></div></div>';
     }
@@ -507,11 +794,41 @@
         '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
         '<thead><tr><th class="num">№</th><th>Система автоматизации</th><th>Файл акта</th></tr></thead><tbody>';
       acts.forEach(function (a, i) {
+        var rel = 'acts/' + a.system + '/' + a.file;
         h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(a.system) + '</td>' +
-          '<td><a href="docs/acts/' + encodeURIComponent(a.system) + '/' +
-          encodeURIComponent(a.file) + '" target="_blank">' + esc(a.file) + '</a></td></tr>';
+          '<td>' + docLink(rel,
+            'docs/acts/' + encodeURIComponent(a.system) + '/' +
+            encodeURIComponent(a.file), a.file) + '</td></tr>';
       });
       h += '</tbody></table></div></div></div>';
+    }
+
+    // синхронизированные с локальной папки документы этой ГРС
+    if (docsManifest) {
+      var synced = Object.keys(docsManifest).filter(function (p) {
+        var low = p.toLowerCase();
+        if (low.indexOf('photos/') === 0) return false;
+        return low.indexOf(String(g).toLowerCase()) !== -1 ||
+               (DB.filesByGrs[g] || []).some(function (f) {
+                 return f.replace(/\\/g, '/').toLowerCase().indexOf(low) >= 0;
+               });
+      });
+      if (synced.length) {
+        h += '<div class="card"><div class="card-head">' +
+          '<div class="card-title">Из локальной папки — ' + esc(g) + ' (' + synced.length + ')</div>' +
+          '<span class="tag tag-green">синхронизировано</span></div>' +
+          '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
+          '<thead><tr><th class="num">№</th><th>Папка</th><th>Файл</th><th>Обновлён</th></tr></thead><tbody>';
+        synced.forEach(function (p, i) {
+          var row = docsManifest[p];
+          var when = row.updated_at ? new Date(row.updated_at).toLocaleDateString('ru-RU') : '—';
+          h += '<tr><td class="num">' + (i + 1) + '</td>' +
+            '<td>' + esc(row.folder) + '</td>' +
+            '<td>' + docLink(p, null, row.name) + '</td>' +
+            '<td>' + esc(when) + '</td></tr>';
+        });
+        h += '</tbody></table></div></div></div>';
+      }
     }
 
     // сканы (только те, у которых есть файл на сайте)
@@ -525,8 +842,12 @@
         var parts = f.split('\\');
         var type = parts.length > 1 ? parts[0] : 'Общие';
         var name = parts[parts.length - 1];
+        var rel = f.replace(/\\/g, '/');
+        var manifestPath = rel.toLowerCase().indexOf('инструкции по эксплуатации/') === 0
+          ? 'instructions/' + rel.split('/').pop()
+          : null;
         h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(type) + '</td>' +
-          '<td><a href="' + docUrl(f) + '" target="_blank">' + esc(name) + '</a></td></tr>';
+          '<td>' + docLink(manifestPath, docUrl(f), name) + '</td></tr>';
       });
       h += '</tbody></table></div></div></div>';
     }

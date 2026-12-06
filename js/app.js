@@ -165,6 +165,83 @@
       });
     },
 
+    /* ---------- история бэкапов ---------- */
+    openBackupList: function () {
+      App.openModal({
+        title: 'История бэкапов',
+        body: '<div id="backupListBody"><div class="empty">Загрузка…</div></div>',
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="bkClose">Закрыть</button>',
+        after: function () {
+          document.getElementById('bkClose').addEventListener('click', App.closeModal);
+          App.loadBackupList();
+        }
+      });
+    },
+
+    loadBackupList: function () {
+      var box = document.getElementById('backupListBody');
+      if (!box) return;
+
+      DocSync.backup.list().then(function (rows) {
+        if (!rows || !rows.length) {
+          box.innerHTML = '<div class="empty">Бэкапов пока нет</div>';
+          return;
+        }
+
+        var trs = rows.map(function (r) {
+          var when = new Date(r.created_at).toLocaleString('ru-RU');
+          var size = r.size_bytes ? Math.round(r.size_bytes / 1024) + ' КБ' : '—';
+          return '<tr>' +
+            '<td>' + when + '</td>' +
+            '<td>' + esc(r.label || '—') + '</td>' +
+            '<td class="num">' + (r.files_count || 0) + '</td>' +
+            '<td class="num">' + size + '</td>' +
+            '<td>' +
+            '<button class="btn btn-xs btn-primary bk-restore" data-id="' + esc(r.id) + '">Восстановить</button> ' +
+            '<button class="btn btn-xs btn-ghost bk-delete" data-id="' + esc(r.id) + '">Удалить</button>' +
+            '</td></tr>';
+        }).join('');
+
+        box.innerHTML = '<div class="table-wrap"><table class="data">' +
+          '<thead><tr><th>Дата</th><th>Название</th><th class="num">Документов</th>' +
+          '<th class="num">Размер</th><th></th></tr></thead><tbody>' + trs + '</tbody></table></div>';
+
+        Array.prototype.slice.call(box.querySelectorAll('.bk-restore')).forEach(function (b) {
+          b.addEventListener('click', function () {
+            var id = b.getAttribute('data-id');
+            if (!confirm('Восстановить документы из этого бэкапа?\n\n' +
+                         'Текущий список документов будет заменён.')) return;
+            b.disabled = true;
+            b.textContent = '…';
+            DocSync.backup.restore(id).then(function (res) {
+              App.toast('Восстановлено: документов ' + res.documents, 'success');
+              App.closeModal();
+              App.render();
+            }).catch(function (e) {
+              b.disabled = false;
+              b.textContent = 'Восстановить';
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+        });
+
+        Array.prototype.slice.call(box.querySelectorAll('.bk-delete')).forEach(function (b) {
+          b.addEventListener('click', function () {
+            if (!confirm('Удалить этот бэкап?')) return;
+            DocSync.backup.remove(b.getAttribute('data-id')).then(function () {
+              App.toast('Бэкап удалён', 'success');
+              App.loadBackupList();
+            }).catch(function (e) {
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+        });
+      }).catch(function (e) {
+        box.innerHTML = '<div class="empty">Ошибка: ' + esc(e.message) + '</div>';
+      });
+    },
+
     /* ---------- роутинг ---------- */
     route: function () {
       // карточка прибора: ?si=<id> или #/si/<id>
