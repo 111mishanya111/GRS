@@ -1118,7 +1118,7 @@
 
         devices.forEach(function (dev, i) {
           chain = chain.then(function () {
-            task.setProgress(i, dev.name);
+            task.setProgress(i);
 
             var recs2 = index[dev.id] || [];
             var last = FgisLocal.latest(recs2);
@@ -1447,39 +1447,37 @@
           var file = entry.file || entry;
           var label = (idx + 1) + ' из ' + entries.length + ': ' + file.name;
 
-          task.setProgress(idx, file.name);
+          task.setProgress(idx);
 
           return FgisLocal.importFile(file, devices, function (msg) {
-            task.setSubtitle(label + ' — ' + msg);
+            task.setSubtitle(msg);
           }).then(function (res) {
             job.stats.rows += res.totalRows || 0;
 
-            if (!res.matches.length) {
-              job.stats.ok++;
-              job.files.push({
-                name: file.name, rows: res.totalRows, found: 0,
-                saved: 0, deleted: false, status: 'ok'
+            var savedCount = 0;
+
+            var saveChain = Promise.resolve();
+
+            if (res.matches.length) {
+              saveChain = FgisLocal.saveResult(res).then(function (saved) {
+                job.stats.found += res.matches.length;
+                job.stats.saved += saved.saved;
+                savedCount = saved.saved;
               });
-              return null;
             }
 
-            task.setSubtitle(label + ' — сохраняю ' + res.matches.length + ' записей…');
-
-            return FgisLocal.saveResult(res).then(function (saved) {
-              job.stats.found += res.matches.length;
-              job.stats.saved += saved.saved;
+            return saveChain.then(function () {
               job.stats.ok++;
 
-              // удаляем ZIP с диска, если есть доступ
+              // файл удаляем ВСЕГДА после успешной обработки
               return FgisLocal.removeFileEntry(entry).then(function (del) {
-                var rec = {
+                job.files.push({
                   name: file.name, rows: res.totalRows,
-                  found: res.matches.length, saved: saved.saved,
-                  deleted: !!del.ok, status: 'ok'
-                };
+                  found: res.matches.length, saved: savedCount,
+                  deleted: !!del.ok, reason: del.reason || '', status: 'ok'
+                });
                 if (del.ok) job.stats.deleted++;
                 else job.stats.deleteFailed++;
-                job.files.push(rec);
               });
             });
           }).catch(function (e) {
@@ -1581,8 +1579,11 @@
         '<div id="fiResult" style="margin-top:12px"></div>' +
 
         '<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--grey-100)">' +
-        '<div class="card-title" style="font-size:13px;margin-bottom:10px">' +
-        'Уже обработанные файлы</div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;' +
+        'margin-bottom:10px">' +
+        '<div class="card-title" style="font-size:13px">Уже обработанные файлы</div>' +
+        '<button class="btn btn-ghost btn-sm" id="fiClearAll">Очистить список</button>' +
+        '</div>' +
         '<div id="fiFiles"><div class="empty">Загрузка…</div></div>' +
         '</div>';
 
@@ -1708,6 +1709,43 @@
             renderFiles();
             renderQueue();
           });
+
+          /* очистка списка обработанных */
+          var clearBtn = document.getElementById('fiClearAll');
+          if (clearBtn) {
+            clearBtn.addEventListener('click', function () {
+              if (!known.length) return App.toast('Список уже пуст', 'error');
+              if (!confirm('Очистить список обработанных файлов?\n\n' +
+                           'Записей: ' + known.length + '\n\n' +
+                           'Найденные из них поверки тоже удалятся. ' +
+                           'После этого те же файлы можно будет загрузить снова.')) return;
+
+              clearBtn.disabled = true;
+              clearBtn.textContent = 'Очистка…';
+
+              var chain = Promise.resolve();
+              known.forEach(function (f) {
+                chain = chain.then(function () {
+                  return Api.fgis.removeFile(f.filename).catch(function () {});
+                });
+              });
+
+              chain.then(function () {
+                App.toast('Список очищен', 'success');
+                return FgisLocal.listFiles();
+              }).then(function (rows) {
+                known = rows;
+                renderFiles();
+                renderQueue();
+                clearBtn.disabled = false;
+                clearBtn.textContent = 'Очистить список';
+              }).catch(function (e) {
+                clearBtn.disabled = false;
+                clearBtn.textContent = 'Очистить список';
+                App.toast('Ошибка: ' + e.message, 'error');
+              });
+            });
+          }
 
           /* выбор файлов */
           pickBtn.addEventListener('click', function () {
