@@ -35,6 +35,10 @@
   }
 
   function configured() {
+    // ленивая подгрузка: если конфиг ещё не читали — читаем сейчас
+    if (!cfg.url || !cfg.key) {
+      try { loadConfig(); } catch (e) { /* Store может быть недоступен */ }
+    }
     return !!(cfg.url && cfg.key);
   }
 
@@ -324,4 +328,7 @@
     bindings: Bindings,
     photoUrl: photoUrl
   };
+
+  // читаем конфиг сразу при загрузке модуля
+  try { loadConfig(); } catch (e) { console.warn('конфиг Supabase:', e.message); }
 })(window);
