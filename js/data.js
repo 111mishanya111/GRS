@@ -128,11 +128,38 @@
 
   /* ---------- поиск ---------- */
   function findDevice(id) {
-    // основной поиск по стабильному id (для QR)
-    var byId = DB.byId[String(id).trim()];
-    if (byId) return byId;
-    // резерв: по заводскому номеру
-    return DB.bySerial[String(id).trim()] || null;
+    var key = String(id || '').trim();
+    if (!key) return null;
+
+    // 1. точное совпадение со стабильным id
+    if (DB.byId[key]) return DB.byId[key];
+
+    // 2. по заводскому номеру
+    if (DB.bySerial[key]) return DB.bySerial[key];
+
+    // 3. старый формат "номер~ТИП" -> пробуем номер
+    var tilde = key.indexOf('~');
+    if (tilde > 0) {
+      var serial = key.slice(0, tilde);
+      if (DB.bySerial[serial]) return DB.bySerial[serial];
+    }
+
+    // 4. старый формат "номер-2" (суффикс коллизии) -> пробуем номер
+    var m = /^(.+)-(\d+)$/.exec(key);
+    if (m) {
+      if (DB.bySerial[m[1]]) return DB.bySerial[m[1]];
+      // и как id
+      if (DB.byId[m[1]]) return DB.byId[m[1]];
+    }
+
+    // 5. поиск по префиксу id (если тип изменился)
+    var pref = key.split('~')[0];
+    var found = DB.poverka.filter(function (p) {
+      return String(p.id || '').split('~')[0] === pref;
+    });
+    if (found.length) return found[0];
+
+    return null;
   }
 
   function findDeviceByGosreestr(gr) {

@@ -6,6 +6,10 @@
 
   var V = {};
 
+  /* ---------- ссылки на хранилище документов ---------- */
+  var DOCS_REPO_URL = 'https://github.com/111mishanya111/GRS/tree/main/docs';
+  var DOCS_UPLOAD_URL = 'https://github.com/111mishanya111/GRS/upload/main/docs';
+
   /* ---------- утилиты ---------- */
   function esc(s) {
     if (s === null || s === undefined) return '';
@@ -80,6 +84,27 @@
         '</div>';
     }).join('');
 
+    // админу — ссылка на хранилище документов, где их можно менять
+    var adminDocs = '';
+    if (Auth.isAdmin()) {
+      adminDocs =
+        '<div class="card"><div class="card-head">' +
+        '<div class="card-title">База документов — редактирование</div>' +
+        '<span class="tag tag-orange">только админ</span>' +
+        '</div><div class="card-body">' +
+        '<p style="font-size:12.5px;color:var(--grey-700);line-height:1.6;margin-bottom:14px">' +
+        'Все регламенты, ППР, техкарты, инструкции и акты хранятся в репозитории сайта. ' +
+        'Там их можно заменить и отредактировать — изменения появятся на сайте через 1–2 минуты.' +
+        '</p>' +
+        '<div class="page-actions">' +
+        '<a class="btn btn-primary" href="' + DOCS_REPO_URL + '" target="_blank" rel="noopener" ' +
+        'style="text-decoration:none">Открыть базу документов</a>' +
+        '<a class="btn btn-ghost" href="' + DOCS_UPLOAD_URL + '" target="_blank" rel="noopener" ' +
+        'style="text-decoration:none">Загрузить файл</a>' +
+        '</div>' +
+        '</div></div>';
+    }
+
     return '<div class="page-head"><div>' +
       '<div class="page-title">БЕРЕЗАНСКОЕ ЛПУМГ</div>' +
       '<div class="page-sub">Единая база: техническое обслуживание, документация, поверка приборов</div>' +
@@ -93,6 +118,8 @@
       statCard('Документов', c.svyazi || 0) +
       statCard('Актов', c.akty || 0) +
       '</div></div></div>' +
+
+      adminDocs +
 
       '<div class="card"><div class="card-head"><div class="card-title">РАЗДЕЛЫ</div>' +
       (role ? '<span class="role-badge ' + role.cls + '">' + esc(role.title) + '</span>' : '') +
@@ -950,11 +977,11 @@
         var id = String(p.id || p.serial || '').trim();
         var chk = canQR
           ? '<td class="chk"><input type="checkbox" class="si-chk" data-id="' + esc(id) + '"></td>'
-          : '<td class="chk"></td>';
+          : '';
 
         var qrBtn = canQR && id
           ? '<button class="btn btn-xs btn-ghost si-qr-one" data-id="' + esc(id) + '">QR</button>'
-          : '—';
+          : '';
 
         return '<tr data-id="' + esc(id) + '">' + chk +
           '<td class="num">' + (i + 1) + '</td>' +
@@ -966,13 +993,15 @@
           '<td><span class="tag ' + vs.cls + '">' + esc(p.valid || '—') + '</span></td>' +
           '<td class="mono">' + esc(p.cert) + '</td>' +
           '<td>' + (p.card ? '<a href="' + esc(p.card) + '" target="_blank">Карточка</a>' : '—') + '</td>' +
-          '<td>' + qrBtn + '</td>' +
+          (canQR ? '<td>' + qrBtn + '</td>' : '') +
           '</tr>';
       }).join('');
 
-      var head = '<tr><th class="chk"></th><th class="num">№</th><th>Наименование СИ</th><th>Зав. №</th>' +
+      var head = '<tr>' + (canQR ? '<th class="chk"></th>' : '') +
+        '<th class="num">№</th><th>Наименование СИ</th><th>Зав. №</th>' +
         '<th>Тип СИ</th><th>Госреестр</th><th>Дата поверки</th><th>Действительна до</th>' +
-        '<th>Свидетельство</th><th>Карточка</th><th>QR</th></tr>';
+        '<th>Свидетельство</th><th>Карточка</th>' +
+        (canQR ? '<th>QR</th>' : '') + '</tr>';
 
       document.getElementById('siTable').innerHTML =
         '<div class="table-wrap"><table class="data"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>';
@@ -1025,10 +1054,14 @@
   };
 
   /* ---------- URL карточки прибора ---------- */
+  // query-параметр надёжнее hash: сканеры QR и камеры телефонов
+  // не всегда передают часть после «#»
   var BASE_URL = 'https://111mishanya111.github.io/GRS/';
 
   function deviceUrl(id) {
-    return BASE_URL + '#/si/' + encodeURIComponent(id);
+    // ~ кодируем как %7E: часть сканеров QR теряет этот символ
+    var enc = encodeURIComponent(id).replace(/~/g, '%7E');
+    return BASE_URL + '?si=' + enc;
   }
 
   /* ---------- QR-модал ---------- */
@@ -1119,12 +1152,13 @@
   V.siCard = function (id) {
     var d = DataLoader.findDevice(id);
     if (!d) {
-      return '<div class="si-card"><div class="si-body" style="text-align:center;padding:50px 20px">' +
+      return '<div class="si-card-wrap">' +
+        '<button class="si-close" id="siClose" title="Закрыть" aria-label="Закрыть">&times;</button>' +
+        '<div class="si-card"><div class="si-body" style="text-align:center;padding:50px 20px">' +
         '<div class="empty-icon">⌕</div>' +
         '<h2 style="color:var(--blue-dark);margin:10px 0">Прибор не найден</h2>' +
         '<p style="color:var(--grey-500)">Идентификатор: <strong>' + esc(id) + '</strong></p>' +
-        '<p style="margin-top:18px"><button class="btn btn-primary" data-goto="home">На главную</button></p>' +
-        '</div></div>';
+        '</div></div></div>';
     }
 
     var vs = DataLoader.validStatus(d.valid);
@@ -1155,7 +1189,9 @@
         '<div class="si-value"><a href="' + esc(d.card) + '" target="_blank">Открыть карточку</a></div></div>'
       : '';
 
-    return '<div class="si-card">' +
+    return '<div class="si-card-wrap">' +
+      '<button class="si-close" id="siClose" title="Закрыть" aria-label="Закрыть">&times;</button>' +
+      '<div class="si-card">' +
       '<div class="si-head">' +
       '<h2>' + esc(d.name) + '</h2>' +
       '<div class="si-type">' + esc(d.type || '') + '</div>' +
@@ -1164,8 +1200,6 @@
       '<div class="si-footer">Березанское ЛПУМГ · данные обновлены ' +
       esc(DB.meta.built || '') + '</div>' +
       '</div>' +
-      '<div style="text-align:center;margin-top:18px">' +
-      '<button class="btn btn-ghost" data-goto="home">На главную</button>' +
       '</div>';
   };
 
@@ -1180,9 +1214,9 @@
     var pw = Store.getPasswords();
 
     var roles = [
-      ['Admin', 'Администратор', 'Полный доступ: все разделы, включая поверку и редактирование'],
-      ['User', 'Пользователь', 'Техническое обслуживание, Документация, Привязка сканов, Замечания'],
-      ['Operator', 'Оператор', 'Документация, Замечания (без снятия замечаний)'],
+      ['Admin', 'Администратор', 'Полный доступ: все разделы, включая поверку, пароли и QR-коды'],
+      ['User', 'Приборист', 'ТО, Журнал ТО, Документация, Привязка сканов, Замечания, СИ на ГРС'],
+      ['Operator', 'Оператор', 'Документация, Замечания, СИ на ГРС (без снятия замечаний)'],
       ['RemoveNote', 'Снятие замечаний', 'Пароль для снятия замечания']
     ];
 

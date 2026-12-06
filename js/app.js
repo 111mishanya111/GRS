@@ -47,11 +47,36 @@
       window.addEventListener('hashchange', App.route);
     },
 
-    /* ссылка ведёт на карточку прибора: #/si/<id> */
-    isDeviceLink: function () {
+    /* ---------- карточка прибора ---------- */
+    /* Поддерживаем три формата ссылки:
+       ?si=<id>        — формат QR-кодов (надёжнее для сканеров)
+       #/si/<id>       — внутренние ссылки
+       ?id=<id>        — на случай старых наклеек */
+    deviceParam: function () {
+      var q = (location.search || '').replace(/^\?/, '');
+      if (!q) return '';
+      var pairs = q.split('&');
+      for (var i = 0; i < pairs.length; i++) {
+        var kv = pairs[i].split('=');
+        var k = decodeURIComponent(kv[0] || '');
+        if (k === 'si' || k === 'id') {
+          return decodeURIComponent((kv[1] || '').replace(/\+/g, ' '));
+        }
+      }
+      return '';
+    },
+
+    hashDevice: function () {
       var hash = location.hash.replace(/^#\/?/, '');
       var parts = hash.split('/');
-      return parts[0] === 'si' && !!parts[1];
+      if (parts[0] === 'si' && parts[1]) {
+        return decodeURIComponent(parts[1]);
+      }
+      return '';
+    },
+
+    isDeviceLink: function () {
+      return !!(App.deviceParam() || App.hashDevice());
     },
 
     /* ---------- вход ---------- */
@@ -124,20 +149,21 @@
 
     /* ---------- роутинг ---------- */
     route: function () {
-      var hash = location.hash.replace(/^#\/?/, '');
-      var parts = hash.split('/');
-      var page = parts[0] || 'home';
-      var arg = parts[1] || '';
-
-      // карточка прибора по QR
-      if (page === 'si' && arg) {
+      // карточка прибора: ?si=<id> или #/si/<id>
+      var devId = App.deviceParam() || App.hashDevice();
+      if (devId) {
         App.currentTab = 'si';
         App.renderNav();
-        document.getElementById('content').innerHTML = Views.siCard(decodeURIComponent(arg));
+        document.getElementById('content').innerHTML = Views.siCard(devId);
         App.bindGoto();
+        App.bindCardClose();
         window.scrollTo(0, 0);
         return;
       }
+
+      var hash = location.hash.replace(/^#\/?/, '');
+      var parts = hash.split('/');
+      var page = parts[0] || 'home';
 
       if (!Auth.current()) { App.showLogin(); return; }
 
@@ -149,6 +175,25 @@
       App.renderNav();
       App.render();
       window.scrollTo(0, 0);
+    },
+
+    /* крестик в левом верхнем углу карточки */
+    bindCardClose: function () {
+      var btn = document.getElementById('siClose');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        // убираем ?si=... из адреса
+        try { history.replaceState(null, '', location.pathname); } catch (e) {}
+
+        if (Auth.current()) {
+          App.currentTab = 'home';
+          App.renderNav();
+          App.render();
+          location.hash = '#/home';
+        } else {
+          App.showLogin();
+        }
+      });
     },
 
     go: function (tab, params) {

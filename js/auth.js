@@ -15,9 +15,9 @@
     },
     User: {
       name: 'User',
-      title: 'Пользователь',
+      title: 'Приборист',
       cls: 'user',
-      tabs: ['home', 'to', 'tojournal', 'docs', 'bind', 'notes'],
+      tabs: ['home', 'to', 'tojournal', 'docs', 'bind', 'notes', 'si'],
       canRemoveNote: true,
       canQR: false
     },
@@ -25,7 +25,7 @@
       name: 'Operator',
       title: 'Оператор',
       cls: 'operator',
-      tabs: ['home', 'docs', 'notes'],
+      tabs: ['home', 'docs', 'notes', 'si'],
       canRemoveNote: false,
       canQR: false
     }
