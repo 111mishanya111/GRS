@@ -1094,7 +1094,6 @@
         '<div class="qr-caption">' +
         '<strong>' + esc(d.type || '—') + '</strong>' +
         '<span class="qr-serial">' + esc(d.serial || id) + '</span>' +
-        '<div class="qr-url">' + esc(url) + '</div>' +
         '</div></div>';
     }).join('');
 
@@ -1102,16 +1101,16 @@
 
     if (forPrint) {
       var opts = [
-        { n: 3, label: '3 в ряд — 9 шт на лист, самые крупные' },
-        { n: 4, label: '4 в ряд — 15 шт на лист, крупные' },
-        { n: 5, label: '5 в ряд — 20 шт на лист, средние' },
-        { n: 6, label: '6 в ряд — 30 шт на лист, мелкие' }
+        { n: 3, label: '3 в ряд — 9 шт на лист, крупные (рекомендуется)' },
+        { n: 4, label: '4 в ряд — 15 шт на лист, средние' },
+        { n: 5, label: '5 в ряд — 20 шт на лист, мелкие' },
+        { n: 6, label: '6 в ряд — 30 шт на лист, очень мелкие' }
       ];
       var sel = '<div class="qr-density">' +
         '<label class="form-label" style="margin-bottom:6px">Сколько QR в ряд</label>' +
         '<select class="select" id="qrDensity">' +
         opts.map(function (o) {
-          return '<option value="' + o.n + '"' + (o.n === 4 ? ' selected' : '') + '>' +
+          return '<option value="' + o.n + '"' + (o.n === 3 ? ' selected' : '') + '>' +
             o.label + '</option>';
         }).join('') +
         '</select>' +

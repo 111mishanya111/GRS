@@ -943,21 +943,43 @@ table.data a:hover { text-decoration: underline; }
     background: #fff !important;
   }
 
-  /* подпись: тип и заводской номер — крупнее */
-  .qr-caption { margin-top: 1.2mm; font-size: 8pt; line-height: 1.25; }
-  .qr-caption strong { font-size: 8pt; font-weight: 700; display: block; }
-  .qr-caption .qr-serial { font-size: 9.5pt; font-weight: 700; display: block; }
-  .qr-url { font-size: 5pt; margin-top: 0.5mm; }
+  /* подпись под QR: только тип и заводской номер, крупно */
+  .qr-caption {
+    margin-top: 1.8mm;
+    font-size: 10pt;
+    line-height: 1.25;
+    text-align: center;
+  }
 
-  .qr-cols-5 .qr-caption { font-size: 7pt; }
+  .qr-caption strong {
+    display: block;
+    font-size: 10pt;
+    font-weight: 700;
+    color: #000;
+  }
+
+  .qr-caption .qr-serial {
+    display: block;
+    font-size: 13pt;
+    font-weight: 700;
+    color: #004C97;
+    letter-spacing: .3px;
+    margin-top: 0.4mm;
+  }
+
+  .qr-url { display: none !important; }
+
+  .qr-cols-4 .qr-caption,
+  .qr-cols-4 .qr-caption strong { font-size: 8.5pt; }
+  .qr-cols-4 .qr-caption .qr-serial { font-size: 11pt; }
+
+  .qr-cols-5 .qr-caption,
   .qr-cols-5 .qr-caption strong { font-size: 7pt; }
-  .qr-cols-5 .qr-caption .qr-serial { font-size: 8pt; }
-  .qr-cols-5 .qr-url { display: none; }
+  .qr-cols-5 .qr-caption .qr-serial { font-size: 9pt; }
 
-  .qr-cols-6 .qr-caption { font-size: 6pt; }
+  .qr-cols-6 .qr-caption,
   .qr-cols-6 .qr-caption strong { font-size: 6pt; }
-  .qr-cols-6 .qr-caption .qr-serial { font-size: 7pt; }
-  .qr-cols-6 .qr-url { display: none; }
+  .qr-cols-6 .qr-caption .qr-serial { font-size: 7.5pt; }
 
   table.data thead th {
     background: #004C97 !important;
