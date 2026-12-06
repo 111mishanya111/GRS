@@ -6,6 +6,35 @@
 
   var BASE_URL = 'https://111mishanya111.github.io/GRS/';
 
+  /* Ячейка сравнения: значение из ФГИС + подсветка расхождения с базой */
+  function fbCell(baseVal, fgisVal, extraCls) {
+    var b = String(baseVal == null ? '' : baseVal).trim();
+    var f = String(fgisVal == null ? '' : fgisVal).trim();
+    var cls = extraCls ? ' class="' + extraCls + '"' : '';
+
+    if (!f) {
+      // в ФГИС записи нет — показываем что есть в базе (приглушённо)
+      return '<td' + cls + '>' +
+             (b
+               ? '<span class="fb-base" title="Из базы, в ФГИС не найдено">' +
+                 esc(b) + '</span>'
+               : '<span style="color:var(--grey-300)">—</span>') +
+             '</td>';
+    }
+    if (!b) {
+      // в базе пусто — новое значение из ФГИС
+      return '<td' + cls + '><span class="fb-new" title="Будет добавлено">' +
+             esc(f) + '</span></td>';
+    }
+    if (b !== f) {
+      // расхождение
+      return '<td' + cls + '><span class="fb-diff" title="Было: ' + esc(b) + '">' +
+             esc(f) + '</span>' +
+             '<span class="fb-old">' + esc(b) + '</span></td>';
+    }
+    return '<td' + cls + '>' + esc(f) + '</td>';
+  }
+
   /* ID прибора из заводского номера (латиница, цифры, дефис) */
   function makeDeviceId(serial, existing) {
     var s = String(serial || '').toLowerCase();
@@ -1043,7 +1072,7 @@
         '<span id="fbCount" class="fg-count"></span>' +
         '</div>' +
 
-        '<div class="table-wrap" id="fbWrap" style="max-height:400px;overflow-y:auto">' +
+        '<div class="table-wrap" id="fbWrap" style="max-height:400px;overflow:auto">' +
         '<div class="empty">Загрузка индекса…</div>' +
         '</div>' +
 
@@ -1097,10 +1126,12 @@
               return;
             }
 
-            var html = '<table class="data"><thead><tr>' +
+            var html = '<table class="data fb-table"><thead><tr>' +
               '<th class="chk"><input type="checkbox" id="fbHead"></th>' +
               '<th class="num">№</th><th>Наименование</th><th>Зав. №</th><th>Тип</th>' +
-              '<th>Действительна до</th><th>В индексе</th>' +
+              '<th>Госреестр</th><th>Дата поверки</th><th>Действительна до</th>' +
+              '<th>Свидетельство</th><th>Владелец СИ</th>' +
+              '<th>В индексе</th>' +
               '</tr></thead><tbody>';
 
             list.forEach(function (d, i) {
@@ -1120,6 +1151,13 @@
                 }
               }
 
+              // данные из карточки ФГИС (или прочерк)
+              var fReg = last ? last.registry : '';
+              var fDate = last ? last.date : '';
+              var fValid = last ? last.valid : '';
+              var fCert = last ? last.cert : '';
+              var fOwner = last ? last.owner : '';
+
               html += '<tr data-id="' + esc(d.id) + '">' +
                 '<td class="chk"><input type="checkbox" class="fb-chk" data-id="' +
                 esc(d.id) + '"' + (selected[d.id] ? ' checked' : '') + '></td>' +
@@ -1127,7 +1165,11 @@
                 '<td>' + esc(d.name) + '</td>' +
                 '<td class="mono">' + esc(d.serial) + '</td>' +
                 '<td>' + esc(d.type) + '</td>' +
-                '<td>' + esc(d.valid || '—') + '</td>' +
+                fbCell(d.gosreestr, fReg, 'mono') +
+                fbCell(d.date, fDate) +
+                fbCell(d.valid, fValid) +
+                fbCell(d.cert, fCert, 'mono fb-cert') +
+                fbCell(d.owner, fOwner) +
                 '<td>' + mark + '</td>' +
                 '</tr>';
             });
