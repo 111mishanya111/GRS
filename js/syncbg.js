@@ -183,12 +183,24 @@
         total: total
       });
 
-      // перерисовываем текущую страницу, если она о данных
+      // перерисовываем страницу, сохраняя выбор пользователя
       if (typeof App !== 'undefined' && App.currentTab) {
         var modal = document.getElementById('modal');
         var modalOpen = modal && !modal.classList.contains('hidden');
+
+        // если пользователь что-то выбрал — не трогаем страницу,
+        // иначе сбросится выбор ГРС
+        var hasSelection = !!(document.getElementById('docsGrs') &&
+                             document.getElementById('docsGrs').value) ||
+                          !!(document.getElementById('siGrs') &&
+                             document.getElementById('siGrs').value) ||
+                          !!(document.getElementById('povGrs') &&
+                             document.getElementById('povGrs').value) ||
+                          !!(document.getElementById('journalGrs') &&
+                             document.getElementById('journalGrs').value);
+
         var tabs = ['poverka', 'notes', 'tojournal', 'si', 'docs'];
-        if (!modalOpen && tabs.indexOf(App.currentTab) >= 0) {
+        if (!modalOpen && !hasSelection && tabs.indexOf(App.currentTab) >= 0) {
           try { App.render(); } catch (e) {}
         }
       }
