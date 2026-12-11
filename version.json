@@ -5,10 +5,11 @@
   "notes": "Документы открываются внутри приложения, фоновая синхронизация, версия и обновление, журналы ОПС и ИТСО, шапка в два ряда",
   "size": "211 МБ",
   "chunks": [
-    "apk/lpumg-1.5-01.part",
-    "apk/lpumg-1.5-02.part",
-    "apk/lpumg-1.5-03.part",
-    "apk/lpumg-1.5-04.part"
+    "https://github.com/111mishanya111/GRS/releases/download/v1.5/lpumg-1.5-01.part",
+    "https://github.com/111mishanya111/GRS/releases/download/v1.5/lpumg-1.5-02.part",
+    "https://github.com/111mishanya111/GRS/releases/download/v1.5/lpumg-1.5-03.part",
+    "https://github.com/111mishanya111/GRS/releases/download/v1.5/lpumg-1.5-04.part"
   ],
-  "download": ""
+  "download": "",
+  "release": "https://github.com/111mishanya111/GRS/releases/tag/v1.5"
 }
