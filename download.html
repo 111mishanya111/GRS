@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>База ЛПУМГ — скачать приложение</title>
+<link rel="icon" href="img/logo.jpg">
+<link rel="stylesheet" href="css/style.css?v=21">
+<style>
+  body { background: var(--grey-50); margin: 0; padding: 0; }
+  .dl-wrap { max-width: 720px; margin: 0 auto; padding: 40px 20px 60px; }
+  .dl-head {
+    display: flex; align-items: center; gap: 16px;
+    margin-bottom: 28px;
+  }
+  .dl-logo {
+    width: 56px; height: 56px; border-radius: 12px; object-fit: contain;
+    background: #fff; padding: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.08);
+  }
+  .dl-title { font-size: 20px; font-weight: 800; color: var(--blue); line-height: 1.2; }
+  .dl-sub { font-size: 12.5px; color: var(--grey-500); margin-top: 3px; }
+  .dl-card {
+    background: #fff; border-radius: 12px; padding: 24px;
+    box-shadow: 0 2px 14px rgba(0,0,0,.07); margin-bottom: 18px;
+  }
+  .dl-app-icon {
+    width: 72px; height: 72px; border-radius: 16px; background: var(--blue);
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    font-size: 30px; font-weight: 800; flex-shrink: 0;
+  }
+  .dl-row { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .dl-app-name { font-size: 17px; font-weight: 800; color: var(--text); }
+  .dl-app-meta { font-size: 12px; color: var(--grey-500); margin-top: 5px; line-height: 1.8; }
+  .dl-app-meta b { color: var(--grey-700); font-weight: 600; }
+  .dl-badge {
+    display: inline-block; padding: 3px 9px; border-radius: 12px;
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .3px; margin-left: 8px; vertical-align: middle;
+  }
+  .dl-badge.ok { background: #E3F5E8; color: #1B7A3D; }
+  .dl-badge.old { background: #FDF0E3; color: #8A5A00; }
+  .dl-big {
+    display: block; width: 100%; text-align: center; padding: 15px;
+    background: var(--accent); color: #fff; border-radius: 10px;
+    font-size: 15px; font-weight: 700; text-decoration: none;
+    margin-top: 20px; border: none; font-family: inherit; cursor: pointer;
+  }
+  .dl-big:hover { opacity: .92; }
+  .dl-big.disabled { background: var(--grey-300); cursor: not-allowed; }
+  .dl-steps { counter-reset: st; list-style: none; padding: 0; margin: 0; }
+  .dl-steps li {
+    counter-increment: st; position: relative; padding-left: 38px;
+    margin-bottom: 16px; font-size: 13px; line-height: 1.6; color: var(--grey-700);
+  }
+  .dl-steps li::before {
+    content: counter(st); position: absolute; left: 0; top: -1px;
+    width: 26px; height: 26px; border-radius: 50%; background: var(--blue);
+    color: #fff; font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .dl-note {
+    padding: 13px 16px; background: #FFF8E6; border-radius: 8px;
+    font-size: 12px; color: #7A5A00; line-height: 1.6;
+    border-left: 3px solid #E0A800;
+  }
+  .dl-ver-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .dl-ver-table td { padding: 9px 0; border-bottom: 1px solid var(--grey-100); }
+  .dl-ver-table td:first-child { color: var(--grey-500); width: 45%; }
+  .dl-ver-table td:last-child { font-weight: 600; color: var(--text); }
+  .dl-ver-table tr:last-child td { border-bottom: none; }
+  .dl-h2 {
+    font-size: 14px; font-weight: 800; color: var(--text);
+    margin: 0 0 16px; text-transform: uppercase; letter-spacing: .4px;
+  }
+  .dl-progress {
+    height: 8px; background: var(--grey-100); border-radius: 4px;
+    overflow: hidden; margin-top: 12px; display: none;
+  }
+  .dl-progress.on { display: block; }
+  .dl-progress-fill {
+    height: 100%; background: var(--accent); width: 0; transition: width .25s;
+  }
+  .dl-status { font-size: 12px; color: var(--grey-600); margin-top: 8px; text-align: center; }
+  .dl-foot { text-align: center; font-size: 11.5px; color: var(--grey-400); margin-top: 30px; }
+</style>
+</head>
+<body>
+
+<div class="dl-wrap">
+
+  <div class="dl-head">
+    <img src="img/logo.jpg" alt="" class="dl-logo">
+    <div>
+      <div class="dl-title">База ЛПУМГ</div>
+      <div class="dl-sub">Березанское ЛПУМГ · мобильное приложение</div>
+    </div>
+  </div>
+
+  <div class="dl-card">
+    <div class="dl-row">
+      <div class="dl-app-icon">Б</div>
+      <div style="flex:1;min-width:220px">
+        <div class="dl-app-name">База ЛПУМГ <span id="verBadge" class="dl-badge ok">актуально</span></div>
+        <div class="dl-app-meta">
+          Версия: <b id="verName">—</b><br>
+          Обновлено: <b id="verDate">—</b><br>
+          Размер: <b id="verSize">—</b><br>
+          Android: <b>6.0 и выше</b>
+        </div>
+      </div>
+    </div>
+
+    <div id="verNotes" class="dl-app-meta" style="margin-top:14px"></div>
+
+    <a id="dlBtn" class="dl-big disabled" href="#">Загрузка сведений…</a>
+    <div class="dl-progress" id="dlProgress">
+      <div class="dl-progress-fill" id="dlFill"></div>
+    </div>
+    <div class="dl-status" id="dlStatus"></div>
+  </div>
+
+  <div class="dl-card">
+    <div class="dl-h2">Что внутри</div>
+    <table class="dl-ver-table">
+      <tr><td>Приборы и поверка</td><td>1209 приборов</td></tr>
+      <tr><td>Документация</td><td>31 инструкция, 25 техкарт, 79 актов, 115 схем</td></tr>
+      <tr><td>QR-коды</td><td>генерация и печать</td></tr>
+      <tr><td>Журналы и формуляры</td><td>по системам ГРС</td></tr>
+      <tr><td>Работа без интернета</td><td>все документы внутри</td></tr>
+    </table>
+  </div>
+
+  <div class="dl-card">
+    <div class="dl-h2">Установка</div>
+    <ol class="dl-steps">
+      <li>Скачайте файл <b>База ЛПУМГ.apk</b> на телефон</li>
+      <li>Откройте файл в проводнике телефона</li>
+      <li>Разрешите «Устанавливать неизвестные приложения», если спросит</li>
+      <li>Нажмите «Установить» — иконка появится на рабочем столе</li>
+    </ol>
+    <div class="dl-note">
+      Приложение подписано, но не опубликовано в Google Play — поэтому Android
+      показывает предупреждение. Это нормально для внутреннего приложения организации.
+    </div>
+  </div>
+
+  <div class="dl-card">
+    <div class="dl-h2">Обновление</div>
+    <p style="font-size:12.5px;color:var(--grey-600);line-height:1.7;margin:0">
+      При выходе новой версии на главной странице приложения появится уведомление.
+      Можно также нажать «Проверить обновление» в разделе «Версия приложения».
+      Установка новой версии поверх старой сохраняет настройки.
+    </p>
+  </div>
+
+  <div class="dl-foot">
+    ООО «Газпром трансгаз Краснодар» · Березанское ЛПУМГ
+  </div>
+</div>
+
+<script>
+(function () {
+  var VERSION_URL = 'version.json';
+  var CHUNK_SIZE = 60 * 1024 * 1024;   // 60 МБ на часть
+
+  var info = null;
+
+  function fmtDate(s) {
+    if (!s) return '—';
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s));
+    return m ? m[3] + '.' + m[2] + '.' + m[1] : s;
+  }
+
+  function fmtSize(bytes) {
+    if (!bytes) return '—';
+    var mb = bytes / 1024 / 1024;
+    return mb >= 1024 ? (mb / 1024).toFixed(2) + ' ГБ' : Math.round(mb) + ' МБ';
+  }
+
+  function setText(id, val) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+
+  /* ---------- загрузка сведений о версии ---------- */
+  function load() {
+    fetch(VERSION_URL, { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        info = data;
+
+        setText('verName', data.name || '—');
+        setText('verDate', fmtDate(data.date));
+        setText('verSize', data.size || '—');
+
+        var notes = document.getElementById('verNotes');
+        if (notes && data.notes) {
+          notes.innerHTML = '<span style="color:var(--grey-500)">Что нового:</span> ' +
+            escapeHtml(data.notes);
+        }
+
+        var btn = document.getElementById('dlBtn');
+        var chunks = data.chunks || [];
+
+        if (chunks.length) {
+          btn.textContent = 'Скачать приложение (' + (data.size || '') + ')';
+          btn.className = 'dl-big';
+          btn.removeAttribute('href');
+          btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            downloadChunks(chunks, data);
+          });
+        } else if (data.download) {
+          btn.textContent = 'Скачать приложение (' + (data.size || '') + ')';
+          btn.className = 'dl-big';
+          btn.setAttribute('href', data.download);
+          btn.setAttribute('download', '');
+        } else {
+          btn.textContent = 'Файл готовится к публикации';
+          btn.className = 'dl-big disabled';
+        }
+      })
+      .catch(function (e) {
+        setText('verName', 'не удалось получить');
+        var btn = document.getElementById('dlBtn');
+        btn.textContent = 'Не удалось загрузить сведения';
+        btn.className = 'dl-big disabled';
+        console.error(e);
+      });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /* ---------- скачивание частями и склейка ---------- */
+  function downloadChunks(chunks, data) {
+    var btn = document.getElementById('dlBtn');
+    var prog = document.getElementById('dlProgress');
+    var fill = document.getElementById('dlFill');
+    var status = document.getElementById('dlStatus');
+
+    btn.classList.add('disabled');
+    btn.textContent = 'Загрузка…';
+    prog.classList.add('on');
+
+    var parts = [];
+    var total = chunks.length;
+    var done = 0;
+
+    function next(i) {
+      if (i >= total) {
+        status.textContent = 'Склеиваю файл…';
+        var blob = new Blob(parts, { type: 'application/vnd.android.package-archive' });
+        var url = URL.createObjectURL(blob);
+
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'База ЛПУМГ.apk';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+
+        status.textContent = 'Готово — файл сохранён в загрузки';
+        fill.style.width = '100%';
+        btn.textContent = 'Скачать снова';
+        btn.classList.remove('disabled');
+        btn.onclick = function () { downloadChunks(chunks, data); };
+        return;
+      }
+
+      status.textContent = 'Часть ' + (i + 1) + ' из ' + total + '…';
+
+      fetch(chunks[i]).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.blob();
+      }).then(function (b) {
+        parts.push(b);
+        done++;
+        fill.style.width = Math.round(done * 100 / total) + '%';
+        next(i + 1);
+      }).catch(function (e) {
+        status.textContent = 'Ошибка загрузки части ' + (i + 1) + ': ' + e.message;
+        btn.textContent = 'Повторить';
+        btn.classList.remove('disabled');
+        btn.onclick = function () { downloadChunks(chunks, data); };
+      });
+    }
+
+    next(0);
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

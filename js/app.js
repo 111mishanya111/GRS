@@ -168,6 +168,8 @@
       if (!role) {
         // карточку по QR смотрят без входа
         navBox.innerHTML = '';
+        var hb = document.getElementById('topbarHome');
+        if (hb) hb.innerHTML = '';
         badge.textContent = '';
         badge.className = 'role-badge hidden';
         if (logout) {
@@ -188,9 +190,24 @@
       badge.textContent = role.title;
       badge.className = 'role-badge ' + role.cls;
 
-      var nav = TABS.filter(function (t) {
+      var homeBox = document.getElementById('topbarHome');
+
+      var allowed = TABS.filter(function (t) {
         return role.tabs.indexOf(t.id) !== -1;
-      }).map(function (t) {
+      });
+
+      // «Главная» — отдельная кнопка в верхнем ряду (видна на телефоне)
+      if (homeBox) {
+        var homeTab = allowed.filter(function (t) { return t.id === 'home'; })[0];
+        homeBox.innerHTML = homeTab
+          ? '<button class="nav-link nav-home' +
+            (App.currentTab === 'home' ? ' active' : '') +
+            '" data-tab="home">' + homeTab.name + '</button>'
+          : '';
+      }
+
+      // остальные вкладки — во втором ряду
+      var nav = allowed.map(function (t) {
         return '<button class="nav-link' + (t.id === App.currentTab ? ' active' : '') +
           '" data-tab="' + t.id + '">' + t.name + '</button>';
       }).join('');
@@ -2583,6 +2600,11 @@
     DataLoader.load()
       .then(function () {
         App.init();
+
+        // фоновая синхронизация с сервером
+        if (typeof SyncBG !== 'undefined') {
+          SyncBG.start();
+        }
       })
       .catch(function (e) {
         console.error('Ошибка загрузки данных:', e);

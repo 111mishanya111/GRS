@@ -20,22 +20,67 @@
       .replace(/"/g, '&quot;');
   }
 
+  /* Локальные журналы из journals.json (ОПС, ИТСО) —
+     лежат в APK и на сайте, работают без интернета */
+  var localCache = null;
+  var localPromise = null;
+
+  function loadLocal() {
+    if (localCache) return Promise.resolve(localCache);
+    if (localPromise) return localPromise;
+
+    localPromise = fetch('journals.json', { cache: 'no-cache' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (rows) {
+        localCache = (rows || []).map(function (j, i) {
+          return {
+            id: 'local-' + i,
+            kind: j.kind || 'journal',
+            system: j.system || '',
+            grs: j.grs || '',
+            title: j.title || j.name || '',
+            file_path: j.file || '',
+            storage_path: '',
+            local: true,
+            sort_order: j.sort || 10,
+            extra: !!j.extra
+          };
+        });
+        return localCache;
+      })
+      .catch(function () {
+        localCache = [];
+        return localCache;
+      });
+
+    return localPromise;
+  }
+
   function load(force) {
     if (!force && cache) return Promise.resolve(cache);
     if (!force && cachePromise) return cachePromise;
-    cachePromise = Api.journals.list().then(function (rows) {
-      cache = rows || [];
-      return cache;
-    }).catch(function () {
-      cache = [];
+
+    cachePromise = Promise.all([
+      Api.journals.list().catch(function () { return []; }),
+      loadLocal()
+    ]).then(function (res) {
+      var cloud = res[0] || [];
+      var local = res[1] || [];
+      cache = local.concat(cloud);
       return cache;
     });
+
     return cachePromise;
   }
 
   function reset() {
     cache = null;
     cachePromise = null;
+    localCache = null;
+    localPromise = null;
   }
 
   /* ---------- список систем ---------- */
@@ -69,15 +114,19 @@
     rows.forEach(function (j, i) {
       var kindLabel = j.kind === 'formulary' ? 'Формуляр' : 'Журнал';
       var kindCls = j.kind === 'formulary' ? 'tag-orange' : 'tag-green';
-      var hasFile = !!j.storage_path;
+
+      var hasFile = !!(j.storage_path || j.file_path);
+      var fileUrl = j.storage_path
+        ? Api.files.url(j.storage_path)
+        : (j.file_path || '');
 
       var fileCell = hasFile
-        ? '<a href="' + esc(Api.files.url(j.storage_path)) +
-          '" target="_blank" rel="noopener">Открыть</a>'
+        ? '<a href="' + esc(fileUrl) + '" data-title="' + esc(j.title) +
+          '">Открыть</a>'
         : '<span style="color:var(--grey-500)">нет файла</span>';
 
       var actions = '';
-      if (isAdmin) {
+      if (isAdmin && !j.local) {
         actions = '<td class="doc-actions">' +
           (hasFile
             ? '<button class="btn btn-xs btn-primary jr-edit" data-id="' + esc(j.id) + '">Редактировать</button> '
@@ -87,6 +136,10 @@
           (hasFile
             ? '<button class="btn btn-xs btn-ghost jr-del" data-id="' + esc(j.id) + '">Удалить</button>'
             : '') +
+          '</td>';
+      } else if (isAdmin && j.local) {
+        actions = '<td class="doc-actions">' +
+          '<span style="font-size:10.5px;color:var(--grey-400)">из базы</span>' +
           '</td>';
       }
 

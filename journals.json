@@ -1,0 +1,422 @@
+[
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Алексеевская",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Алексеевской.docx",
+  "name": "Журнал ОПС Алексеевской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Белая Глина",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Белая глина.docx",
+  "name": "Журнал ОПС Белая глина.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "ВИР",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС ВИР.docx",
+  "name": "Журнал ОПС ВИР.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Гулькевичи",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Гулькевичи.docx",
+  "name": "Журнал ОПС Гулькевичи.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Еремизино-Борисовская",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Еремизино-Борисовской.docx",
+  "name": "Журнал ОПС Еремизино-Борисовской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Ильинская",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Ильинской.docx",
+  "name": "Журнал ОПС Ильинской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Кропоткин",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Кропоткин.docx",
+  "name": "Журнал ОПС Кропоткин.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Ловлинская",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Ловлинской.docx",
+  "name": "Журнал ОПС Ловлинской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Малороссийская",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Малороссийской.docx",
+  "name": "Журнал ОПС Малороссийской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Незамаевская",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Незамаевской.docx",
+  "name": "Журнал ОПС Незамаевской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Новолеушковская",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Новолеушковской.docx",
+  "name": "Журнал ОПС Новолеушковской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Новопавловская",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Новопавловской.docx",
+  "name": "Журнал ОПС Новопавловской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Новопокровская",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Новопокровской.docx",
+  "name": "Журнал ОПС Новопокровской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Новоукраинская",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Новоукраинской.docx",
+  "name": "Журнал ОПС Новоукраинской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Отрадная",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Отрадной.docx",
+  "name": "Журнал ОПС Отрадной.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Прогресс",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Прогресс.docx",
+  "name": "Журнал ОПС Прогресс.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Северный",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Северный.docx",
+  "name": "Журнал ОПС Северный.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Тихорецк",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Тихорецк.docx",
+  "name": "Журнал ОПС Тихорецк.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Тихорецк",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Тихорецкая п_п.docx",
+  "name": "Журнал ОПС Тихорецкая п_п.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Туркино",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Туркино.docx",
+  "name": "Журнал ОПС Туркино.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "Пожарная сигнализация",
+  "grs": "Центральный",
+  "title": "Журнал ОПС",
+  "file": "docs/journals/ops/Журнал ОПС Центральный.docx",
+  "name": "Журнал ОПС Центральный.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Алексеевская",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Алексеевской.docx",
+  "name": "Журнал ИТСО Алексеевской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Белая Глина",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Белая глина.docx",
+  "name": "Журнал ИТСО Белая глина.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "ВИР",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО ВИР.docx",
+  "name": "Журнал ИТСО ВИР.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Гулькевичи",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Гулькевичи.docx",
+  "name": "Журнал ИТСО Гулькевичи.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Еремизино-Борисовская",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Еремизино-Борисовской.docx",
+  "name": "Журнал ИТСО Еремизино-Борисовской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Ильинская",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Ильинской.docx",
+  "name": "Журнал ИТСО Ильинской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Кропоткин",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Кропоткин.docx",
+  "name": "Журнал ИТСО Кропоткин.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Ловлинская",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Ловлинской.docx",
+  "name": "Журнал ИТСО Ловлинской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Малороссийская",
+  "title": "Журнал ИТСО (доп.)",
+  "file": "docs/journals/itso/Журнал ИТСО Малороссийской Доп..docx",
+  "name": "Журнал ИТСО Малороссийской Доп..docx",
+  "extra": true,
+  "sort": 11
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Незамаевская",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Незамаевской.docx",
+  "name": "Журнал ИТСО Незамаевской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Новолеушковская",
+  "title": "Журнал ИТСО (доп.)",
+  "file": "docs/journals/itso/Журнал ИТСО Новолеушковской Доп..docx",
+  "name": "Журнал ИТСО Новолеушковской Доп..docx",
+  "extra": true,
+  "sort": 11
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Новопавловская",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Новопавловской.docx",
+  "name": "Журнал ИТСО Новопавловской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Новопокровская",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Новопокровской.docx",
+  "name": "Журнал ИТСО Новопокровской.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Новоукраинская",
+  "title": "Журнал ИТСО (доп.)",
+  "file": "docs/journals/itso/Журнал ИТСО Новоукраинской Доп..docx",
+  "name": "Журнал ИТСО Новоукраинской Доп..docx",
+  "extra": true,
+  "sort": 11
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Отрадная",
+  "title": "Журнал ИТСО (доп.)",
+  "file": "docs/journals/itso/Журнал ИТСО Отрадной Доп.docx",
+  "name": "Журнал ИТСО Отрадной Доп.docx",
+  "extra": true,
+  "sort": 11
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Прогресс",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Прогресс.docx",
+  "name": "Журнал ИТСО Прогресс.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Северный",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Северный.docx",
+  "name": "Журнал ИТСО Северный.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Тихорецк",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Тихорецк.docx",
+  "name": "Журнал ИТСО Тихорецк.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Тихорецк",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Тихорецкая п_п.docx",
+  "name": "Журнал ИТСО Тихорецкая п_п.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Туркино",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Туркино.docx",
+  "name": "Журнал ИТСО Туркино.docx",
+  "extra": false,
+  "sort": 10
+ },
+ {
+  "kind": "journal",
+  "system": "ИТСО",
+  "grs": "Центральный",
+  "title": "Журнал ИТСО",
+  "file": "docs/journals/itso/Журнал ИТСО Центральный.docx",
+  "name": "Журнал ИТСО Центральный.docx",
+  "extra": false,
+  "sort": 10
+ }
+]

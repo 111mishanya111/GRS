@@ -115,6 +115,9 @@
 
       '<div class="card"><div class="card-head"><div class="card-title">Сводка</div></div>' +
       '<div class="card-body">' +
+      '<div id="syncStatusBox">' +
+      (typeof SyncBG !== 'undefined' ? SyncBG.statusHtml() : '') +
+      '</div>' +
       '<div class="section-grid">' +
       statCard('ГРС', c.grs || DB.grs.length) +
       statCard('Приборов', c.poverka || DB.poverka.length) +
@@ -137,6 +140,12 @@
       '• СИ на ГРС: отметьте приборы галочками — можно распечатать QR-коды.<br>' +
       '• Замечания: добавьте фото, снятие — по паролю.<br>' +
       '• Печать любого раздела — Ctrl+P.' +
+      '</div></div>' +
+
+      '<div class="card"><div class="card-head"><div class="card-title">Версия приложения</div>' +
+      '<span class="tag tag-grey">обновление</span></div>' +
+      '<div class="card-body">' +
+      (typeof AppVersion !== 'undefined' ? AppVersion.cardHtml() : '') +
       '</div></div>';
   };
 
@@ -152,6 +161,18 @@
   var fsHandle = null;
 
   V.afterHome = function () {
+    // карточка синхронизации — видна всем ролям
+    var syncBox = document.getElementById('syncStatusBox');
+    if (syncBox && typeof SyncBG !== 'undefined') {
+      SyncBG.bindButtons(syncBox);
+    }
+
+    // карточка версии
+    if (typeof AppVersion !== 'undefined') {
+      var verBox = document.querySelector('.ver-card');
+      if (verBox && verBox.parentNode) AppVersion.bind(verBox.parentNode);
+    }
+
     if (!Auth.isAdmin()) return;
 
     var pickBtn = document.getElementById('btnPickFolder');
