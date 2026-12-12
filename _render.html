@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>render</title>
+</head>
+<body>
+<script src="vendor/pdf.min.js"></script>
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+
+  window.renderPdf = async function (b64) {
+    const raw = atob(b64);
+    const arr = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+
+    const pdf = await pdfjsLib.getDocument({ data: arr }).promise;
+    const pg = await pdf.getPage(1);
+
+    const tc = await pg.getTextContent();
+    const txt = tc.items.map(function (i) { return i.str; }).join(' ');
+
+    if (txt.trim().length > 20) {
+      return { text: txt.slice(0, 500) };
+    }
+
+    const scale = 2.0;
+    const vp = pg.getViewport({ scale: scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = vp.width;
+    canvas.height = vp.height;
+    const ctx = canvas.getContext('2d');
+    await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+
+    return {
+      img: canvas.toDataURL('image/jpeg', 0.85),
+      w: vp.width,
+      h: vp.height
+    };
+  };
+
+  window.__ready = true;
+</script>
+</body>
+</html>

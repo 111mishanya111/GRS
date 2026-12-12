@@ -119,7 +119,71 @@
   }
 
   /* вид ТО для системы в конкретном месяце */
+  /* ---------------- правки графика ---------------- */
+
+  var KEY_EDITS = 'grs_ppr_edits';
+
+  function editsKey(grs, system, month) {
+    return grs + '||' + system + '||' + month;
+  }
+
+  function readEdits() {
+    try {
+      var raw = localStorage.getItem(KEY_EDITS);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeEdits(map) {
+    try {
+      localStorage.setItem(KEY_EDITS, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  /* задать виды ТО для ГРС+системы+месяца */
+  function setMonths(grs, system, month, kinds) {
+    var map = readEdits();
+    var k = editsKey(grs, system, month);
+
+    if (!kinds || !kinds.length) {
+      delete map[k];
+    } else {
+      map[k] = kinds.slice().sort();
+    }
+
+    writeEdits(map);
+    return map[k] || [];
+  }
+
+  /* есть ли правка */
+  function getMonths(grs, system, month) {
+    var map = readEdits();
+    var k = editsKey(grs, system, month);
+    return map[k] || null;
+  }
+
+  /* все правки */
+  function allEdits() {
+    return readEdits();
+  }
+
+  /* сбросить все правки */
+  function resetEdits() {
+    try { localStorage.removeItem(KEY_EDITS); } catch (e) {}
+  }
+
+  /* сколько правок */
+  function editsCount() {
+    return Object.keys(readEdits()).length;
+  }
+
   function toKindFor(grs, system, month) {
+    // правка пользователя важнее графика
+    var ed = getMonths(grs, system, month);
+    if (ed) return ed.slice();
+
     if (!cache) return null;
 
     var target = null;
@@ -292,6 +356,12 @@
     systemsFor: systemsFor,
     TO_LABEL: TO_LABEL,
     TO_SHORT: TO_SHORT,
-    labelForReport: labelForReport
+    labelForReport: labelForReport,
+    data: function () { return cache; },
+    setMonths: setMonths,
+    getMonths: getMonths,
+    allEdits: allEdits,
+    resetEdits: resetEdits,
+    editsCount: editsCount
   };
 })(window);

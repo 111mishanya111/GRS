@@ -3697,3 +3697,312 @@ body.is-app .login-download {
 .sync-dot.ok {
   background: var(--green);
 }
+/* ==================== ГРАФИК ТО ==================== */
+
+.sch-filter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  background: var(--grey-100);
+  border-radius: 6px;
+}
+
+.sch-filter label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--grey-700);
+}
+
+.sch-filter .select {
+  max-width: 260px;
+}
+
+.sch-hint {
+  font-size: 11.5px;
+  color: var(--grey-500);
+  margin-left: auto;
+}
+
+.sch-block {
+  margin-bottom: 26px;
+}
+
+.sch-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--blue);
+  margin-bottom: 2px;
+}
+
+.sch-object {
+  font-size: 11.5px;
+  color: var(--grey-500);
+  margin-bottom: 10px;
+}
+
+.sch-table {
+  font-size: 11px;
+}
+
+.sch-table th,
+.sch-table td {
+  padding: 6px 4px;
+  text-align: center;
+  border: 1px solid var(--grey-200);
+}
+
+.sch-table th.sch-sys,
+.sch-table td.sch-sys {
+  text-align: left;
+  min-width: 230px;
+  max-width: 320px;
+  font-size: 11.5px;
+  background: #FAFBFC;
+}
+
+.sch-table th {
+  background: var(--grey-100);
+  font-weight: 700;
+  font-size: 10.5px;
+  position: sticky;
+  top: 0;
+}
+
+.sch-cell.sch-has {
+  background: #E8F5E9;
+}
+
+.sch-cell.sch-none {
+  background: #fff;
+}
+
+.sch-tag {
+  display: inline-block;
+  padding: 1px 5px;
+  margin: 1px 2px;
+  background: var(--blue);
+  color: #fff;
+  border-radius: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media print {
+  .sch-filter { display: none; }
+  .sch-block { page-break-inside: avoid; }
+  .sch-table { font-size: 8pt; }
+  .sch-table th, .sch-table td { padding: 3px 2px; }
+  .sch-tag { font-size: 7pt; }
+}
+/* ==================== РЕДАКТИРОВАНИЕ ГРАФИКА ==================== */
+
+.sch-cell.sch-clickable {
+  cursor: pointer;
+  transition: all .12s;
+}
+
+.sch-cell.sch-clickable:hover {
+  background: #FFF8E1;
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+
+.sch-cell.sch-edited {
+  box-shadow: inset 0 0 0 2px var(--orange);
+}
+
+.sch-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.sch-chk {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  background: var(--grey-100);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.sch-chk:hover {
+  background: #E8EEF7;
+}
+
+.sch-chk input {
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+}
+/* ==================== ЖУРНАЛ ППЗ (как оригинал) ==================== */
+
+.ppz-wrap {
+  background: var(--grey-200);
+  padding: 14px;
+  max-height: 72vh;
+  overflow-y: auto;
+}
+
+.ppz-page {
+  background: #fff;
+  padding: 26px 32px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 6px rgba(0,0,0,.1);
+  font-family: 'Times New Roman', Times, serif;
+  color: #000;
+}
+
+.ppz-title-page {
+  text-align: center;
+  padding: 48px 32px 64px;
+}
+
+.ppz-org {
+  font-size: 15pt;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.ppz-orgsub {
+  font-size: 9pt;
+  color: #555;
+  margin-bottom: 18px;
+}
+
+.ppz-obj {
+  font-size: 13pt;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.ppz-bigtitle {
+  font-size: 24pt;
+  font-weight: 700;
+  letter-spacing: 2px;
+  margin: 46px 0 4px;
+}
+
+.ppz-bigsub {
+  font-size: 13pt;
+  margin-bottom: 60px;
+}
+
+.ppz-dates {
+  font-size: 12pt;
+  line-height: 2.2;
+  text-align: left;
+  display: inline-block;
+}
+
+.ppz-sec {
+  font-size: 12pt;
+  font-weight: 700;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+
+.ppz-sec2 {
+  font-size: 11.5pt;
+  margin-bottom: 2px;
+}
+
+.ppz-sec3 {
+  font-size: 11pt;
+  margin-bottom: 14px;
+}
+
+.ppz-period {
+  font-size: 11.5pt;
+  line-height: 1.7;
+  margin-top: 10px;
+}
+
+.ppz-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 9pt;
+  table-layout: fixed;
+}
+
+.ppz-table th,
+.ppz-table td {
+  border: 1px solid #000;
+  padding: 4px 5px;
+  vertical-align: top;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.ppz-table th {
+  font-weight: 600;
+  text-align: center;
+  vertical-align: middle;
+  font-size: 8.5pt;
+  background: #F5F5F5;
+}
+
+.ppz-table .ppz-num {
+  width: 4%;
+  text-align: center;
+}
+
+.ppz-table .ppz-date {
+  width: 11%;
+  text-align: center;
+}
+
+.ppz-table .ppz-inst {
+  width: 22%;
+}
+
+.ppz-table .ppz-works {
+  width: 28%;
+}
+
+.ppz-table .ppz-who {
+  width: 20%;
+}
+
+.ppz-table .ppz-sign {
+  width: 15%;
+}
+
+.ppz-table tbody tr {
+  height: 26px;
+}
+
+/* содержание журнала */
+.ppz-toc th:nth-child(1) { width: 22%; }
+.ppz-toc th:nth-child(2) { width: 60%; }
+.ppz-toc th:nth-child(3) { width: 18%; }
+.ppz-toc td { font-size: 10pt; }
+
+@media print {
+  .ppz-wrap {
+    background: #fff;
+    padding: 0;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ppz-page {
+    box-shadow: none;
+    margin: 0;
+    padding: 0;
+    page-break-after: always;
+  }
+
+  .ppz-page:last-child { page-break-after: auto; }
+
+  .ppz-table { font-size: 8pt; }
+  .ppz-table tbody tr { height: 22px; }
+}

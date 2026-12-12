@@ -2197,45 +2197,76 @@
     /* актуальный список актов: с сервера (папка) + локальные */
     loadActsFromServer: function () {
       return Promise.all([
-        // сервер отдаёт реальное содержимое папки
+        // реальное содержимое папки (локальный сервер)
         fetch('/api/list-acts', { cache: 'no-cache' })
           .then(function (r) { return r.ok ? r.json() : null; })
           .catch(function () { return null; }),
+        // реестр файлов на сервере (для интернет-сайта)
         fetch('created_acts.json', { cache: 'no-cache' })
           .then(function (r) { return r.ok ? r.json() : []; })
           .catch(function () { return []; }),
         fetch('act_objects.json', { cache: 'no-cache' })
           .then(function (r) { return r.ok ? r.json() : {}; })
-          .catch(function () { return {}; })
+          .catch(function () { return {}; }),
+        // акты, созданные в облаке (интернет/приложение)
+        (typeof ActsCloud !== 'undefined' && ActsCloud.list)
+          ? ActsCloud.list().catch(function () { return []; })
+          : Promise.resolve([])
       ]).then(function (res) {
         var fromServer = res[0];
         var base = res[1] || [];
         var objects = res[2] || {};
+        var cloud = res[3] || [];
 
-        // на сервере — реальные файлы; иначе — реестр
-        var files = Array.isArray(fromServer) ? fromServer : base;
+        // основа — реальные файлы, если сервер ответил
+        var files;
 
-        // добавляем локально созданные в этой сессии
-        var local = App.getCreatedActs();
+        if (Array.isArray(fromServer)) {
+          files = fromServer.slice();
+        } else {
+          files = base.slice();
+        }
+
+        // отмечаем существующие
         var seen = {};
         files.forEach(function (x) { seen[App.actKey(x)] = 1; });
 
-        var acts = local.filter(function (x) {
-          // локальную запись показываем только если файл есть на сервере
-          if (!Array.isArray(fromServer)) return true;
-          return seen[App.actKey(x)] || true;
-        });
-
-        // объединяем: файлы сервера — основа
-        var merged = files.slice();
-        local.forEach(function (x) {
-          var has = merged.some(function (y) {
-            return App.actKey(y) === App.actKey(x) && y.file === x.file;
+        // акты из облака: показываем, даже если файла ещё нет
+        cloud.forEach(function (x) {
+          if (!x.file || !x.grs) return;
+          var k = App.actKey(x);
+          if (seen[k]) return;
+          seen[k] = 1;
+          files.push({
+            grs: x.grs,
+            system: x.system,
+            month: x.month,
+            year: x.year,
+            file: x.file,
+            how: 'облако',
+            cloud: true,
+            storagePath: x.path || ''
           });
-          if (!has) merged.push(x);
         });
 
-        return { acts: merged, objects: objects };
+        // локальные записи добавляем только если файла нет в списке сервера
+        // (они должны совпадать с реальными файлами)
+        var local = App.getCreatedActs();
+
+        local.forEach(function (x) {
+          var k = App.actKey(x);
+
+          // файл есть на сервере — берём серверную версию
+          var has = files.some(function (y) {
+            return App.actKey(y) === k && y.file === x.file;
+          });
+
+          if (!has && !Array.isArray(fromServer)) {
+            files.push(x);
+          }
+        });
+
+        return { acts: files, objects: objects };
       });
     },
 
@@ -2462,6 +2493,25 @@
     /* ============================================================
        ЖУРНАЛ ЭКСПЛУАТАЦИИ СИСТЕМ ППЗ
        ============================================================ */
+    /* объекты ППЗ из ppz.json */
+    _ppzObjects: null,
+
+    loadPPZObjects: function () {
+      if (App._ppzObjects) return Promise.resolve(App._ppzObjects);
+
+      return fetch('ppz.json', { cache: 'no-cache' })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .catch(function () { return []; })
+        .then(function (list) {
+          var map = {};
+          (list || []).forEach(function (x) {
+            if (x.grs) map[x.grs] = x.object || '';
+          });
+          App._ppzObjects = map;
+          return map;
+        });
+    },
+
     openPPZ: function (grs) {
       var recs = App.getJournalRecords('ppz').filter(function (r) {
         return r.grs === grs;
@@ -2469,96 +2519,166 @@
 
       var canEdit = Auth.isAdmin() || Auth.canRemoveNote();
 
-      var html =
-        '<div class="ppz-head">' +
-        '<div class="ppz-org">Березанское ЛПУМГ</div>' +
-        '<div class="ppz-title">ЖУРНАЛ</div>' +
-        '<div class="ppz-sub">эксплуатации систем противопожарной защиты</div>' +
-        '<div class="ppz-grs">ГРС ' + esc(grs) + '</div>' +
-        '</div>';
+      // объект из ППЗ (ppz.json)
+      var obj = (App._ppzObjects && App._ppzObjects[grs]) || '';
 
-      // две таблицы: АСПС и СОУЭ
-      function tableFor(title, install) {
-        var rows = [];
-
-        recs.forEach(function (r) {
-          var items = (r.rows || []).filter(function (x) {
-            return x.install === install;
-          });
-          items.forEach(function (x) {
-            rows.push({
-              date: r.date,
-              install: x.install,
-              works: x.works,
-              result: x.result,
-              who: x.who
-            });
-          });
+      // если ещё не загружен — загружаем и перерисовываем
+      if (!App._ppzObjects) {
+        App.loadPPZObjects().then(function () {
+          App.openPPZ(grs);
         });
+        return;
+      }
 
+      // заголовки столбцов — как в оригинале
+      var HDR = [
+        '№ п/п',
+        'Дата выполнения работ',
+        'Наименование установки<br>(наименование здания/помещения)',
+        'Вид работ (техническое обслуживание, ремонт, ' +
+          'проверка работоспособности, другие регламентные работы)',
+        'Работы проведены<br>(должность, Ф.И.О., организация)',
+        'Подпись лица,<br>проводившего работы'
+      ];
+
+      var HDR_SOU = HDR.slice();
+      HDR_SOU[2] = 'Наименование системы<br>(наименование здания/помещения)';
+
+      function tableHtml(rows, hdr) {
         var body = '';
+
         if (rows.length) {
           rows.forEach(function (x, i) {
             body += '<tr>' +
-              '<td class="num">' + (i + 1) + '</td>' +
-              '<td>' + esc(x.date) + '</td>' +
-              '<td>' + esc(x.install) + '</td>' +
-              '<td>' + esc(x.works) + '</td>' +
-              '<td>' + esc(x.result) + '</td>' +
-              '<td>' + esc(x.who) + '</td>' +
-              '<td class="sign-cell"></td>' +
+              '<td class="ppz-num">' + (i + 1) + '</td>' +
+              '<td class="ppz-date">' + esc(x.date || '') + '</td>' +
+              '<td class="ppz-inst">' + esc(x.install || '') + '</td>' +
+              '<td class="ppz-works">' + esc(x.works || '') + '</td>' +
+              '<td class="ppz-who">' + esc(x.who || '') + '</td>' +
+              '<td class="ppz-sign"></td>' +
               '</tr>';
           });
-        } else {
-          body = '<tr><td colspan="7" style="text-align:center;' +
-            'color:#888;padding:14px">Записей нет</td></tr>';
         }
 
-        return '<div class="ppz-section">' +
-          '<div class="ppz-sec-title">' + esc(title) + '</div>' +
-          '<div class="table-wrap"><table class="data ppz-table">' +
-          '<thead><tr>' +
-          '<th class="num">№</th>' +
-          '<th>Дата</th>' +
-          '<th>Наименование установки</th>' +
-          '<th>Вид работ</th>' +
-          '<th>Результат</th>' +
-          '<th>Работы проведены</th>' +
-          '<th>Подпись</th>' +
-          '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
+        // пустые строки до 25 — как в оригинале
+        for (var i = rows.length; i < 25; i++) {
+          body += '<tr>' +
+            '<td class="ppz-num"></td><td></td><td></td>' +
+            '<td></td><td></td><td class="ppz-sign"></td></tr>';
+        }
+
+        return '<table class="ppz-table"><thead><tr>' +
+          hdr.map(function (h) { return '<th>' + h + '</th>'; }).join('') +
+          '</tr></thead><tbody>' + body + '</tbody></table>';
       }
 
-      html += tableFor(
-        'Раздел X. Автоматическая установка пожарной сигнализации',
-        'Система АСПС');
+      // строки по разделам
+      var aspRows = [];
+      var souRows = [];
 
-      html += tableFor(
-        'Раздел XI. Система оповещения и управления эвакуацией',
-        'Система СОУЭ');
+      recs.forEach(function (r) {
+        (r.rows || []).forEach(function (x) {
+          var row = {
+            date: r.date,
+            install: x.install,
+            works: x.works,
+            who: x.who
+          };
+          if (x.install === 'Система СОУЭ') souRows.push(row);
+          else aspRows.push(row);
+        });
+      });
 
-      if (!canEdit) {
-        html += '<div class="dl-note" style="margin-top:12px">' +
-          'Просмотр. Вносить записи может только администратор ' +
-          'или приборист.</div>';
+      // сортировка по дате
+      function byDate(x, y) {
+        return String(x.date || '').localeCompare(String(y.date || ''));
       }
+      aspRows.sort(byDate);
+      souRows.sort(byDate);
+
+      var html = '<div class="ppz-wrap">';
+
+      // ---------- титул ----------
+      html += '<div class="ppz-page ppz-title-page">' +
+        '<div class="ppz-org">Березанское ЛПУМГ</div>' +
+        '<div class="ppz-orgsub">наименование организации</div>' +
+        (obj ? '<div class="ppz-obj">' + esc(obj) + '</div>' +
+               '<div class="ppz-orgsub">наименование объекта</div>' : '') +
+        '<div class="ppz-bigtitle">ЖУРНАЛ</div>' +
+        '<div class="ppz-bigsub">эксплуатации систем противопожарной защиты</div>' +
+        '<div class="ppz-dates">' +
+        '<div>Начат: «___» ________________ 202 _ г.</div>' +
+        '<div>Окончен: «___» _____________ 202 _ г.</div>' +
+        '</div></div>';
+
+      // ---------- содержание ----------
+      html += '<div class="ppz-page">' +
+        '<div class="ppz-sec">Содержание журнала</div>' +
+        '<table class="ppz-table ppz-toc"><thead><tr>' +
+        '<th>Номер раздела журнала</th>' +
+        '<th>Наименование раздела журнала</th>' +
+        '<th>Страница начала раздела</th>' +
+        '</tr></thead><tbody>' +
+        '<tr><td></td><td>Работы, проводимые со средствами обеспечения ' +
+        'пожарной безопасности и пожаротушения. Автоматическая установка ' +
+        'пожарной сигнализации. п.54 Правил противопожарного режима в РФ</td>' +
+        '<td></td></tr>' +
+        '<tr><td></td><td>Работы, проводимые со средствами обеспечения ' +
+        'пожарной безопасности и пожаротушения. Система оповещения и ' +
+        'управления эвакуацией людей при пожаре. п.54 Правил ' +
+        'противопожарного режима в РФ</td><td></td></tr>' +
+        '<tr><td></td><td>Периодичность проведения проверок.</td>' +
+        '<td></td></tr>' +
+        '</tbody></table></div>';
+
+      // ---------- раздел X ----------
+      html += '<div class="ppz-page">' +
+        '<div class="ppz-sec">Раздел X. Работы, проводимые со средствами ' +
+        'обеспечения пожарной безопасности и пожаротушения.</div>' +
+        '<div class="ppz-sec2">Автоматическая установка пожарной ' +
+        'сигнализации.</div>' +
+        '<div class="ppz-sec3">(п.54 Правил противопожарного режима в РФ)</div>' +
+        tableHtml(aspRows, HDR) +
+        '</div>';
+
+      // ---------- раздел XI ----------
+      html += '<div class="ppz-page">' +
+        '<div class="ppz-sec">Раздел XI. Работы, проводимые со средствами ' +
+        'обеспечения пожарной безопасности и пожаротушения.</div>' +
+        '<div class="ppz-sec2">Система оповещения и управления эвакуацией ' +
+        'людей при пожаре.</div>' +
+        '<div class="ppz-sec3">(п.54 Правил противопожарного режима в РФ)</div>' +
+        tableHtml(souRows, HDR_SOU) +
+        '</div>';
+
+      // ---------- периодичность ----------
+      html += '<div class="ppz-page">' +
+        '<div class="ppz-sec">Периодичность проведения проверок в ' +
+        'соответствии с требованиями Правил противопожарного режима в РФ</div>' +
+        '<div class="ppz-period">АУПС, АУПТ, СОУЭ, противодымная вентиляция ' +
+        '– в соответствии с регламентом технического обслуживания, ' +
+        'выполненного с учетом инструкции изготовителя на технические ' +
+        'средства (п.54 Правил).</div>' +
+        '</div>';
+
+      html += '</div>';
 
       App.openModal({
         title: 'Журнал ППЗ — ' + grs,
-        body: '<div class="ppz-wrap">' + html + '</div>',
+        body: html,
         wide: true,
         footer: '<button class="btn btn-ghost" id="ppzClose">Закрыть</button>' +
                 '<button class="btn btn-ghost" id="ppzPrint">Печать</button>' +
                 (canEdit
                   ? '<button class="btn btn-primary" id="ppzAdd">' +
-                    'Добавить запись</button>'
+                    'Внести запись</button>'
                   : ''),
         after: function () {
           document.getElementById('ppzClose')
             .addEventListener('click', App.closeModal);
 
-          document.getElementById('ppzPrint').addEventListener('click', function () {
-            window.print();
-          });
+          document.getElementById('ppzPrint')
+            .addEventListener('click', function () { window.print(); });
 
           var addBtn = document.getElementById('ppzAdd');
           if (addBtn) {
@@ -2846,37 +2966,83 @@
 
       rows.forEach(function (x) {
         chain = chain.then(function () {
-          var body = JSON.stringify({
-            year: x.year,
-            grs: x.grs,
-            month: x.month,
-            file: x.file
-          });
+          // 1. с устройства (интернет-сайт / приложение)
+          var dev = Promise.resolve(false);
 
-          return new Promise(function (resolve) {
-            var req = new XMLHttpRequest();
-            req.open('POST', '/api/delete-act', true);
-            req.setRequestHeader('Content-Type', 'application/json');
-            req.onload = function () {
-              try {
-                var res = JSON.parse(req.responseText);
-                if (req.status === 200 && res.ok) deleted++;
+          if (typeof ActsCloud !== 'undefined' && ActsCloud.remove) {
+            dev = ActsCloud.remove(x).catch(function () { return false; });
+          }
+
+          return dev.then(function (wasDevice) {
+            // 2. с сервера (локальный сайт)
+            if (!App.isLocalServer()) {
+              if (wasDevice || x.device || x.cloud) {
+                deleted++;
+              } else {
+                errors++;
+              }
+              return;
+            }
+
+            var body = JSON.stringify({
+              year: x.year,
+              grs: x.grs,
+              month: x.month,
+              file: x.file
+            });
+
+            return new Promise(function (resolve) {
+              var req = new XMLHttpRequest();
+              req.open('POST', '/api/delete-act', true);
+              req.setRequestHeader('Content-Type', 'application/json');
+              req.onload = function () {
+                try {
+                  var res = JSON.parse(req.responseText);
+                  if (req.status === 200 && res.ok) deleted++;
+                  else if (wasDevice) deleted++;
+                  else errors++;
+                } catch (e) {
+                  if (wasDevice) deleted++;
+                  else errors++;
+                }
+                resolve();
+              };
+              req.onerror = function () {
+                if (wasDevice) deleted++;
                 else errors++;
-              } catch (e) { errors++; }
-              resolve();
-            };
-            req.onerror = function () { errors++; resolve(); };
-            req.send(body);
+                resolve();
+              };
+              req.send(body);
+            });
           });
         });
       });
 
+      // чистим локальный реестр
       return chain.then(function () {
+        rows.forEach(function (x) {
+          try {
+            App.removeCreatedAct(App.actKey(x), x.file);
+          } catch (e) {}
+        });
+
         return { deleted: deleted, errors: errors };
       });
     },
 
     /* ---------- открыть созданные акты (из папки) ---------- */
+    /* получить файл акта: с сервера или из хранилища устройства */
+    actBlob: function (row) {
+      // на интернете/в приложении — из IndexedDB
+      if (typeof ActsCloud !== 'undefined' && ActsCloud.get) {
+        return ActsCloud.get(row).then(function (b) {
+          if (b) return b;
+          return null;
+        });
+      }
+      return Promise.resolve(null);
+    },
+
     openCreatedActs: function (rows) {
       var btn = document.getElementById('ppGo');
       if (btn) { btn.disabled = true; btn.textContent = 'Открываю…'; }
@@ -2897,10 +3063,38 @@
                     encodeURIComponent(Acts.MONTHS[x.month - 1]) + '/' +
                     encodeURIComponent(x.file);
 
-          return fetch(url, { cache: 'no-cache' }).then(function (r) {
-            if (!r.ok) throw new Error('файл не найден: ' + x.file);
-            return r.blob();
-          }).then(function (blob) {
+          // локальный сервер → файл; иначе → хранилище устройства
+          var getBlob = App.isLocalServer()
+            ? fetch(url, { cache: 'no-cache' }).then(function (r) {
+                if (!r.ok) throw new Error('файл не найден: ' + x.file);
+                return r.blob();
+              })
+            : Promise.resolve(null);
+
+          return getBlob
+            .catch(function () { return null; })
+            .then(function (b) {
+              if (b) return b;
+
+              // пробуем с сервера, даже если не локальный
+              return fetch(url, { cache: 'no-cache' })
+                .then(function (r) { return r.ok ? r.blob() : null; })
+                .catch(function () { return null; });
+            })
+            .then(function (b) {
+              if (b) return b;
+
+              // из хранилища устройства
+              if (typeof ActsCloud !== 'undefined' && ActsCloud.get) {
+                return ActsCloud.get(x).then(function (blob2) {
+                  if (!blob2) throw new Error('файл не найден: ' + x.file);
+                  return blob2;
+                });
+              }
+
+              throw new Error('файл не найден: ' + x.file);
+            })
+            .then(function (blob) {
             var isPdf = /\.pdf$/i.test(x.file);
             docs.push({
               grs: x.grs,
@@ -4449,7 +4643,21 @@
             return App.saveActFS(blob, fname, grs, sys, year, month);
           });
       }
-      // 2. через File System Access API
+
+      // 2. интернет-сайт / приложение — в хранилище устройства
+      if (typeof ActsCloud !== 'undefined' && ActsCloud.save) {
+        var sysShort = (sys && sys.short) || '';
+
+        return ActsCloud.save(blob, {
+          grs: grs, system: sysShort, year: year, month: month, file: fname
+        })
+          .then(function () { return 'устройство'; })
+          .catch(function () {
+            return App.saveActFS(blob, fname, grs, sys, year, month);
+          });
+      }
+
+      // 3. запасной путь — скачивание
       return App.saveActFS(blob, fname, grs, sys, year, month);
     },
 
@@ -5083,6 +5291,321 @@
     },
 
     /* ============================================================
+       ГРАФИК ТО ПО МЕСЯЦАМ
+       ============================================================ */
+    openSchedule: function () {
+      var ready = (typeof ToPhrase !== 'undefined' && ToPhrase.ready)
+        ? ToPhrase.ready() : Promise.resolve();
+
+      ready.catch(function () {}).then(function () {
+        App.renderSchedule();
+      });
+    },
+
+    renderSchedule: function (opts) {
+      opts = opts || {};
+
+      var data = (typeof ToPhrase !== 'undefined' && ToPhrase.data)
+        ? ToPhrase.data() : null;
+
+      if (!data) {
+        App.openModal({
+          title: 'График ТО',
+          body: '<div class="empty">График не загружен. ' +
+                'Проверьте файл ppr_schedule.json</div>',
+          footer: '<button class="btn btn-primary" id="schClose">Закрыть</button>',
+          after: function () {
+            document.getElementById('schClose')
+              .addEventListener('click', App.closeModal);
+          }
+        });
+        return;
+      }
+
+      var MONTHS = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн',
+                    'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+
+      var grsList = Object.keys(data).sort(function (x, y) {
+        return String(x).localeCompare(String(y), 'ru');
+      });
+
+      var editing = !!opts.edit;
+      App._schGrs = opts.grs || App._schGrs || '';
+
+      var html = '';
+
+      html += '<div class="sch-filter">' +
+        '<label>Показать ГРС:</label>' +
+        '<select class="select" id="schGrs">' +
+        '<option value="">— все ГРС —</option>' +
+        grsList.map(function (g) {
+          return '<option value="' + esc(g) + '">' + esc(g) + '</option>';
+        }).join('') +
+        '</select>' +
+        '<span class="sch-hint" id="schHint">' +
+        'ТО3 — каждый месяц, ТО4/5/6 — по графику</span>' +
+        '</div>';
+
+      html += '<div id="schBody"></div>';
+
+      var editsN = (typeof ToPhrase !== 'undefined' && ToPhrase.editsCount)
+        ? ToPhrase.editsCount() : 0;
+
+      var footer = '<button class="btn btn-ghost" id="schClose">Закрыть</button>' +
+        (editsN
+          ? '<button class="btn btn-ghost" id="schReset">' +
+            'Сбросить правки (' + editsN + ')</button>'
+          : '') +
+        '<button class="btn btn-ghost" id="schPrint">Печать</button>' +
+        '<button class="btn btn-primary" id="schEdit">Редактировать</button>';
+
+      App.openModal({
+        title: 'График ТО и ППР по месяцам',
+        body: html,
+        wide: true,
+        footer: footer,
+        after: function () {
+          var body = document.getElementById('schBody');
+          var hint = document.getElementById('schHint');
+          var editBtn = document.getElementById('schEdit');
+
+          document.getElementById('schClose')
+            .addEventListener('click', App.closeModal);
+
+          document.getElementById('schPrint')
+            .addEventListener('click', function () { window.print(); });
+
+          var resetBtn = document.getElementById('schReset');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', function () {
+              if (!confirm('Сбросить все правки графика?')) return;
+              ToPhrase.resetEdits();
+              App.closeModal();
+              App.renderSchedule();
+              App.toast('Правки сброшены', 'success');
+            });
+          }
+
+          function kindsOf(sys, m) {
+            var ed = (typeof ToPhrase !== 'undefined' && ToPhrase.getMonths)
+              ? ToPhrase.getMonths(sys.grs, sys.name, m) : null;
+            if (ed) return ed;
+
+            var out = [];
+            (sys.items || []).forEach(function (it) {
+              if (it.months.indexOf(m) >= 0 && out.indexOf(it.kind) < 0) {
+                out.push(it.kind);
+              }
+            });
+            out.sort();
+            return out;
+          }
+
+          function draw() {
+            var sel = document.getElementById('schGrs');
+            var only = sel ? sel.value : '';
+            var grs = only ? [only] : grsList;
+
+            var out = '';
+
+            grs.forEach(function (g) {
+              var rec = data[g];
+              if (!rec || !rec.systems) return;
+
+              out += '<div class="sch-block">';
+              out += '<div class="sch-title">' + esc(g) + '</div>';
+              if (rec.object) {
+                out += '<div class="sch-object">' + esc(rec.object) + '</div>';
+              }
+
+              out += '<div class="table-wrap"><table class="data sch-table">' +
+                '<thead><tr><th class="sch-sys">Система</th>';
+
+              MONTHS.forEach(function (m, i) {
+                out += '<th class="sch-m' + (i + 1) + '">' + m + '</th>';
+              });
+
+              out += '</tr></thead><tbody>';
+
+              rec.systems.forEach(function (sys) {
+                out += '<tr><td class="sch-sys">' + esc(sys.name) + '</td>';
+
+                for (var m = 1; m <= 12; m++) {
+                  var kinds = kindsOf(sys, m);
+                  var ed = ToPhrase.getMonths
+                    ? ToPhrase.getMonths(g, sys.name, m) : null;
+
+                  var cls = 'sch-cell';
+                  if (kinds.length) cls += ' sch-has';
+                  else cls += ' sch-none';
+                  if (ed) cls += ' sch-edited';
+                  if (editing) cls += ' sch-clickable';
+
+                  var inner = kinds.map(function (k) {
+                    return '<span class="sch-tag">' + esc(k) + '</span>';
+                  }).join('');
+
+                  out += '<td class="' + cls + '"' +
+                    ' data-grs="' + esc(g) + '"' +
+                    ' data-sys="' + esc(sys.name) + '"' +
+                    ' data-month="' + m + '">' + inner + '</td>';
+                }
+
+                out += '</tr>';
+              });
+
+              out += '</tbody></table></div></div>';
+            });
+
+            if (!out) out = '<div class="empty">Нет данных</div>';
+            body.innerHTML = out;
+
+            if (editing) {
+              Array.prototype.slice.call(body.querySelectorAll('.sch-clickable'))
+                .forEach(function (td) {
+                  td.addEventListener('click', function () {
+                    App.openScheduleCell(
+                      td.getAttribute('data-grs'),
+                      td.getAttribute('data-sys'),
+                      parseInt(td.getAttribute('data-month'), 10),
+                      function () { draw(); }
+                    );
+                  });
+                });
+            }
+          }
+
+          editBtn.addEventListener('click', function () {
+            editing = !editing;
+            editBtn.textContent = editing ? 'Готово' : 'Редактировать';
+            editBtn.className = editing
+              ? 'btn btn-primary' : 'btn btn-primary';
+
+            if (hint) {
+              hint.textContent = editing
+                ? 'Нажмите на ячейку, чтобы изменить виды ТО'
+                : 'ТО3 — каждый месяц, ТО4/5/6 — по графику';
+            }
+
+            draw();
+          });
+
+          var sel = document.getElementById('schGrs');
+          if (sel) {
+            sel.value = App._schGrs || '';
+            sel.addEventListener('change', function () {
+              App._schGrs = sel.value;
+              draw();
+            });
+          }
+
+          // кнопка правки в нужном состоянии
+          if (editing) {
+            editBtn.textContent = 'Готово';
+            if (hint) {
+              hint.textContent = 'Нажмите на ячейку, чтобы изменить виды ТО';
+            }
+          }
+
+          draw();
+        }
+      });
+    },
+
+    /* редактирование одной ячейки */
+    openScheduleCell: function (grs, system, month, onDone) {
+      var KINDS = ['ТО3', 'ТО4', 'ТО5', 'ТО6'];
+      var NAMES = {
+        'ТО3': 'Ежемесячное (ТО3)',
+        'ТО4': 'Ежеквартальное (ТО4)',
+        'ТО5': 'Полугодовое (ТО5)',
+        'ТО6': 'Годовое (ТО6)'
+      };
+
+      var cur = ToPhrase.getMonths
+        ? (ToPhrase.getMonths(grs, system, month) || [])
+        : [];
+
+      var MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
+                    'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+
+      var body =
+        '<div class="fgis-intro"><strong>' + esc(grs) + '</strong><br>' +
+        esc(system) + '<br>' +
+        '<span style="color:var(--blue);font-weight:600">' +
+        MONTHS[month - 1] + '</span></div>' +
+        '<div class="sch-checks">' +
+        KINDS.map(function (k) {
+          return '<label class="sch-chk">' +
+            '<input type="checkbox" value="' + k + '"' +
+            (cur.indexOf(k) >= 0 ? ' checked' : '') + '> ' +
+            '<span>' + NAMES[k] + '</span></label>';
+        }).join('') +
+        '</div>' +
+        '<div class="dl-note" style="margin-top:12px">' +
+        'Отметьте, какие ТО выполняются в этом месяце.</div>';
+
+      App.openModal({
+        title: 'Виды ТО',
+        body: body,
+        footer: '<button class="btn btn-ghost" id="schcCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="schcSave">Сохранить</button>',
+        after: function () {
+          document.getElementById('schcCancel')
+            .addEventListener('click', function () {
+              App.renderSchedule({
+                grs: App._schGrs || '',
+                edit: true
+              });
+            });
+
+          document.getElementById('schcSave').addEventListener('click', function () {
+            var kinds = Array.prototype.slice.call(
+              document.querySelectorAll('.sch-chk input:checked')
+            ).map(function (c) { return c.value; });
+
+            ToPhrase.setMonths(grs, system, month, kinds);
+
+            // сохраняем в файл, если это локальный сервер
+            var local = (typeof App.isLocalServer === 'function') &&
+                        App.isLocalServer();
+
+            // возвращаемся в график, сохраняя фильтр и режим правки
+            var back = function (msg, tone) {
+              App.toast(msg, tone || 'success');
+              App.renderSchedule({
+                grs: App._schGrs || '',
+                edit: true
+              });
+            };
+
+            if (local) {
+              fetch('/api/save-schedule', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  grs: grs, system: system, month: month, kinds: kinds
+                })
+              }).then(function (r) { return r.json(); })
+                .then(function (res) {
+                  back('Сохранено в файл: ' +
+                    (kinds.length ? kinds.join(', ') : 'нет ТО'),
+                    res && res.ok ? 'success' : 'error');
+                })
+                .catch(function () {
+                  back('Сохранено на устройстве');
+                });
+              return;
+            }
+
+            back('Сохранено: ' +
+              (kinds.length ? kinds.join(', ') : 'нет ТО'));
+          });
+        }
+      });
+    },
+
+    /* ============================================================
        ПУБЛИКАЦИЯ НА САЙТ И В ПРИЛОЖЕНИЕ
        ============================================================ */
     bindPublish: function () {
@@ -5365,12 +5888,25 @@
     var modal = document.getElementById('modal');
     if (modal) {
       modal.addEventListener('click', function (e) {
-        if (e.target === modal) App.closeModal();
+        if (e.target !== modal) return;
+        // окно с паролем не закрываем случайным тапом
+        if (document.getElementById('trPwd') ||
+            document.getElementById('pdPwd') ||
+            document.getElementById('rmPwd')) {
+          return;
+        }
+        App.closeModal();
       });
     }
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') App.closeModal();
+      if (e.key !== 'Escape') return;
+      if (document.getElementById('trPwd') ||
+          document.getElementById('pdPwd') ||
+          document.getElementById('rmPwd')) {
+        return;
+      }
+      App.closeModal();
     });
   }
 

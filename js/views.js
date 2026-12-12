@@ -220,7 +220,10 @@
   }
 
   V.to = function () {
-    var html = pageHead('Техническое обслуживание', 'Учёт ТО по системам автоматизации ГРС');
+    var html = pageHead(
+      'Техническое обслуживание',
+      'Учёт ТО по системам автоматизации ГРС',
+      '<button class="btn btn-ghost" id="toSchedule">График ТО по месяцам</button>');
 
     html += '<div class="card"><div class="card-body">' +
       '<div class="form-row">' +
@@ -260,6 +263,15 @@
   };
 
   V.afterTo = function () {
+
+    // график ТО
+    var schBtn = document.getElementById('toSchedule');
+    if (schBtn) {
+      schBtn.addEventListener('click', function () {
+        App.openSchedule();
+      });
+    }
+
     var sel = document.getElementById('toGrs');
     if (!sel) return;
 
@@ -294,27 +306,36 @@
       }
 
       function refreshKinds() {
-        var month = new Date().getMonth() + 1;
         var dt = document.getElementById('toDate');
+        var month = 0;
+
         if (dt && dt.value) {
           var mm = /^(\d{4})-(\d{2})/.exec(dt.value);
           if (mm) month = parseInt(mm[2], 10);
         }
 
-        Array.prototype.slice.call(box.querySelectorAll('.to-kind')).forEach(function (el) {
-          var sys = el.getAttribute('data-sys');
-          if (typeof ToPhrase === 'undefined') { el.textContent = ''; return; }
-          var kinds = ToPhrase.toKindFor(g, sys, month);
-          var label = '—';
-          if (kinds && kinds.length) {
-            label = (ToPhrase.labelForReport)
-              ? ToPhrase.labelForReport(kinds)
-              : kinds.join(', ');
-          }
-          el.textContent = label;
-          el.className = 'to-kind' + ((kinds && kinds.length)
-            ? ' tag tag-green' : ' tag tag-grey');
-        });
+        Array.prototype.slice.call(box.querySelectorAll('.to-kind'))
+          .forEach(function (el) {
+            var sys = el.getAttribute('data-sys');
+
+            // дата не выбрана — вид ТО неизвестен
+            if (!month || typeof ToPhrase === 'undefined') {
+              el.textContent = 'выберите дату';
+              el.className = 'to-kind tag tag-grey';
+              return;
+            }
+
+            var kinds = ToPhrase.toKindFor(g, sys, month);
+            var label = '—';
+            if (kinds && kinds.length) {
+              label = (ToPhrase.labelForReport)
+                ? ToPhrase.labelForReport(kinds)
+                : kinds.join(', ');
+            }
+            el.textContent = label;
+            el.className = 'to-kind' + ((kinds && kinds.length)
+              ? ' tag tag-green' : ' tag tag-grey');
+          });
       }
 
       var rows = systems.map(function (s, i) {
@@ -334,7 +355,11 @@
         '<tbody>' + rows + '</tbody></table></div></div></div>';
 
       formCard.style.display = 'block';
-      document.getElementById('toDate').value = new Date().toISOString().slice(0, 10);
+
+      // дата пустая — вид ТО появится после её выбора
+      var dtInput = document.getElementById('toDate');
+      if (dtInput) dtInput.value = '';
+      refreshKinds();
     });
 
     var submit = document.getElementById('toSubmit');
@@ -342,6 +367,10 @@
       submit.addEventListener('click', function () {
         var g = sel.value;
         var date = document.getElementById('toDate').value;
+
+        if (!date) {
+          return App.toast('Укажите дату проведения ТО', 'error');
+        }
         var who = document.getElementById('toWho').value.trim();
         var oper = document.getElementById('toOperator').value.trim();
         var note = document.getElementById('toNote').value.trim();
