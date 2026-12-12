@@ -1,15 +1,14 @@
 {
-  "code": 6,
-  "name": "1.5",
-  "date": "2026-12-11",
-  "notes": "Документы открываются внутри приложения, фоновая синхронизация, версия и обновление, журналы ОПС и ИТСО, шапка в два ряда",
-  "size": "211 МБ",
+  "code": 7,
+  "name": "1.6",
+  "date": "2026-12-12",
+  "notes": "Вид ТО по месяцам, содержание работ из журнала",
+  "size": "213 МБ",
   "chunks": [
-    "https://github.com/111mishanya111/GRS/releases/download/v1.5/lpumg-1.5-01.part",
-    "https://github.com/111mishanya111/GRS/releases/download/v1.5/lpumg-1.5-02.part",
-    "https://github.com/111mishanya111/GRS/releases/download/v1.5/lpumg-1.5-03.part",
-    "https://github.com/111mishanya111/GRS/releases/download/v1.5/lpumg-1.5-04.part"
+    "apk/lpumg-1.6-01.part",
+    "apk/lpumg-1.6-02.part",
+    "apk/lpumg-1.6-03.part",
+    "apk/lpumg-1.6-04.part"
   ],
-  "download": "",
-  "release": "https://github.com/111mishanya111/GRS/releases/tag/v1.5"
+  "download": ""
 }

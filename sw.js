@@ -6,8 +6,8 @@
    • Данные — сеть, при сбое кэш
    ============================================================ */
 
-const CACHE = 'grs-v3';
-const CACHE_DATA = 'grs-data-v3';
+const CACHE = 'grs-v4';
+const CACHE_DATA = 'grs-data-v4';
 
 /* оболочка — кэшируем при установке */
 const SHELL = [
