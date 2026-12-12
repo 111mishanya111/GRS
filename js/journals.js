@@ -29,32 +29,55 @@
     if (localCache) return Promise.resolve(localCache);
     if (localPromise) return localPromise;
 
-    localPromise = fetch('journals.json', { cache: 'no-cache' })
-      .then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(function (rows) {
-        localCache = (rows || []).map(function (j, i) {
-          return {
-            id: 'local-' + i,
-            kind: j.kind || 'journal',
-            system: j.system || '',
-            grs: j.grs || '',
-            title: j.title || j.name || '',
-            file_path: j.file || '',
-            storage_path: '',
-            local: true,
-            sort_order: j.sort || 10,
-            extra: !!j.extra
-          };
+    localPromise = Promise.all([
+      fetch('journals.json', { cache: 'no-cache' })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .catch(function () { return []; }),
+      fetch('formulars.json', { cache: 'no-cache' })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .catch(function () { return []; })
+    ]).then(function (res) {
+      var journals = res[0] || [];
+      var formulars = res[1] || [];
+
+      localCache = [];
+
+      journals.forEach(function (j, i) {
+        localCache.push({
+          id: 'local-j' + i,
+          kind: j.kind || 'journal',
+          system: j.system || '',
+          grs: j.grs || '',
+          title: j.title || j.name || '',
+          file_path: j.file || '',
+          storage_path: '',
+          local: true,
+          sort_order: j.sort || 10,
+          extra: !!j.extra
         });
-        return localCache;
-      })
-      .catch(function () {
-        localCache = [];
-        return localCache;
       });
+
+      formulars.forEach(function (j, i) {
+        localCache.push({
+          id: 'local-f' + i,
+          kind: 'formulary',
+          system: j.system || '',
+          grs: j.grs || '',
+          title: j.title || j.name || '',
+          file_path: j.file || '',
+          storage_path: '',
+          local: true,
+          sort_order: 1,
+          serials: j.serialsText || '',
+          devices: j.devices || 0
+        });
+      });
+
+      return localCache;
+    }).catch(function () {
+      localCache = [];
+      return localCache;
+    });
 
     return localPromise;
   }
@@ -98,6 +121,10 @@
     var rows = (cache || []).filter(function (j) {
       // журнал показывается, если он общий или относится к выбранной ГРС
       return !j.grs || !grs || j.grs === grs;
+    }).sort(function (a, b) {
+      // формуляры первыми
+      if (a.kind !== b.kind) return a.kind === 'formulary' ? -1 : 1;
+      return String(a.system).localeCompare(String(b.system), 'ru');
     });
 
     if (!rows.length) {
@@ -112,18 +139,49 @@
       '</tr></thead><tbody>';
 
     rows.forEach(function (j, i) {
-      var kindLabel = j.kind === 'formulary' ? 'Формуляр' : 'Журнал';
-      var kindCls = j.kind === 'formulary' ? 'tag-orange' : 'tag-green';
+      var kindLabel = j.kind === 'formulary' ? 'Формуляр'
+        : (j.kind === 'ppz' ? 'ППЗ' : 'Журнал');
+      var kindCls = j.kind === 'formulary' ? 'tag-orange'
+        : (j.kind === 'ppz' ? 'tag-red' : 'tag-green');
 
       var hasFile = !!(j.storage_path || j.file_path);
       var fileUrl = j.storage_path
         ? Api.files.url(j.storage_path)
         : (j.file_path || '');
 
-      var fileCell = hasFile
-        ? '<a href="' + esc(fileUrl) + '" data-title="' + esc(j.title) +
-          '">Открыть</a>'
-        : '<span style="color:var(--grey-500)">нет файла</span>';
+      // формуляр открывается из данных (учитывает удалённые записи ТО)
+      var fileCell;
+      if (j.kind === 'ppz') {
+        var ppzN = 0;
+        if (typeof App !== 'undefined' && App.getJournalRecords) {
+          ppzN = App.getJournalRecords('ppz').filter(function (r) {
+            return r.grs === j.grs;
+          }).length;
+        }
+        fileCell = '<button class="btn btn-xs btn-primary jr-ppz" ' +
+          'data-grs="' + esc(j.grs) + '">Открыть' +
+          (ppzN ? ' (' + ppzN + ')' : '') + '</button>';
+      } else if (j.kind === 'formulary') {
+        fileCell = '<button class="btn btn-xs btn-primary jr-form" ' +
+          'data-grs="' + esc(j.grs) + '" data-sys="' + esc(j.system) + '">' +
+          'Открыть</button>';
+      } else if (hasFile) {
+        fileCell = '<a href="' + esc(fileUrl) + '" data-title="' + esc(j.title) +
+          '">Открыть</a>';
+      } else {
+        fileCell = '<span style="color:var(--grey-500)">нет файла</span>';
+      }
+
+      // записи ТО, добавленные автоматически
+      var autoCount = 0;
+      if (j.kind === 'journal' && typeof App !== 'undefined' &&
+          App.getJournalRecords) {
+        var kindId = String(j.system || '').toLowerCase().indexOf('итсо') >= 0
+          ? 'itso' : 'ops';
+        autoCount = App.getJournalRecords(kindId).filter(function (r) {
+          return r.grs === j.grs;
+        }).length;
+      }
 
       var actions = '';
       if (isAdmin && !j.local) {
@@ -143,11 +201,21 @@
           '</td>';
       }
 
+      var titleCell = esc(j.title);
+      if (autoCount) {
+        titleCell += ' <span class="tag tag-green" style="font-size:10px">' +
+          'ТО: ' + autoCount + '</span>';
+      }
+      if (j.kind === 'formulary' && j.serials) {
+        titleCell += '<div style="font-size:10.5px;color:var(--grey-500);' +
+          'margin-top:2px">зав. № ' + esc(j.serials) + '</div>';
+      }
+
       html += '<tr data-id="' + esc(j.id) + '">' +
         '<td class="num">' + (i + 1) + '</td>' +
         '<td><span class="tag ' + kindCls + '">' + kindLabel + '</span></td>' +
         '<td>' + esc(j.system) + '</td>' +
-        '<td>' + esc(j.title) + '</td>' +
+        '<td>' + titleCell + '</td>' +
         '<td>' + esc(j.grs || 'все ГРС') + '</td>' +
         '<td>' + fileCell + '</td>' +
         actions +
@@ -161,6 +229,26 @@
   /* ---------- обработчики ---------- */
   function bind(box, grs, onChange) {
     if (!box) return;
+
+    // журналы ППЗ — окно с записями
+    Array.prototype.slice.call(box.querySelectorAll('.jr-ppz')).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (typeof App !== 'undefined' && App.openPPZ) {
+          App.openPPZ(b.getAttribute('data-grs'));
+        }
+      });
+    });
+
+    // формуляры — открываем из данных
+    Array.prototype.slice.call(box.querySelectorAll('.jr-form')).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var g = b.getAttribute('data-grs');
+        var s = b.getAttribute('data-sys');
+        if (typeof App !== 'undefined' && App.openFormulary) {
+          App.openFormulary(g, s);
+        }
+      });
+    });
 
     Array.prototype.slice.call(box.querySelectorAll('.jr-upload')).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -266,27 +354,56 @@
     if (!rows.length) {
       html += '<div class="empty">Записей за период нет</div>';
     } else {
-      html += '<table class="report-table"><thead><tr>' +
-        '<th>№</th><th>Дата</th><th>ГРС</th><th>Система</th>' +
-        '<th>Кто провёл</th><th>Оператор</th><th>Примечание</th>' +
+      html += '<table class="report-table to-report"><thead><tr>' +
+        '<th style="width:4%">№</th>' +
+        '<th style="width:10%">Дата</th>' +
+        '<th style="width:11%">ГРС</th>' +
+        '<th style="width:13%">Система</th>' +
+        '<th style="width:12%">Вид ТО по графику</th>' +
+        '<th style="width:26%">Содержание работ</th>' +
+        '<th style="width:14%">Заключение о работоспособности</th>' +
+        '<th style="width:10%">Кто проводил</th>' +
+        '<th style="width:10%">Подпись</th>' +
         '</tr></thead><tbody>';
+
       rows.forEach(function (r, i) {
         html += '<tr>' +
           '<td>' + (i + 1) + '</td>' +
           '<td>' + esc(r.date) + '</td>' +
           '<td>' + esc(r.grs) + '</td>' +
           '<td>' + esc(r.system) + '</td>' +
+          '<td>' + esc(reportKind(r.toKind)) + '</td>' +
+          '<td>' + esc(r.note || r.works || defaultWorks(r.system)) + '</td>' +
+          '<td>' + esc(r.conclusion || 'Система работоспособна') + '</td>' +
           '<td>' + esc(r.who) + '</td>' +
-          '<td>' + esc(r.operator) + '</td>' +
-          '<td>' + esc(r.note) + '</td>' +
+          '<td class="sign-cell"></td>' +
           '</tr>';
       });
       html += '</tbody></table>';
     }
 
+    // подписи внизу
+    var who = rows.length ? (rows[0].who || '') : '';
+    var oper = rows.length ? (rows[0].operator || '') : '';
+
     html += '<div class="report-sign">' +
-      '<div class="report-sign-item">Провёл: ____________________ / ________________</div>' +
-      '<div class="report-sign-item">Проверил: __________________ / ________________</div>' +
+      '<table class="sign-table">' +
+      '<tr>' +
+      '<td class="sign-label">Провёл работы</td>' +
+      '<td class="sign-value">' + esc(who || '____________________') + '</td>' +
+      '<td class="sign-line">________________</td>' +
+      '</tr>' +
+      '<tr>' +
+      '<td class="sign-label">Оператор ГРС</td>' +
+      '<td class="sign-value">' + esc(oper || '____________________') + '</td>' +
+      '<td class="sign-line">________________</td>' +
+      '</tr>' +
+      '<tr>' +
+      '<td class="sign-label">Проверил</td>' +
+      '<td class="sign-value">____________________</td>' +
+      '<td class="sign-line">________________</td>' +
+      '</tr>' +
+      '</table>' +
       '<div class="report-date">Дата составления: ' +
       new Date().toLocaleDateString('ru-RU') + '</div>' +
       '</div></div>';
@@ -294,13 +411,39 @@
     return html;
   }
 
+  /* вид ТО для отчёта: «Ежемесячное + ТО4, ТО6» */
+  function reportKind(toKind) {
+    if (!toKind) return '—';
+    if (typeof ToPhrase !== 'undefined' && ToPhrase.labelForReport) {
+      var kinds = String(toKind).split(/[,\s]+/).filter(Boolean);
+      return ToPhrase.labelForReport(kinds);
+    }
+    return toKind;
+  }
+
+  /* содержание работ по системе */
+  function defaultWorks(system) {
+    var s = String(system || '').toLowerCase();
+    if (s.indexOf('стм') >= 0 || s.indexOf('стг') >= 0 ||
+        s.indexOf('огс') >= 0 || s.indexOf('соу') >= 0 ||
+        s.indexOf('сгг') >= 0 || s.indexOf('сгоэс') >= 0) {
+      return 'Внешний осмотр, проверка работоспособности, ' +
+             'контроль срабатывания сигнализации';
+    }
+    if (s.indexOf('пожар') >= 0 || s.indexOf('итсо') >= 0) {
+      return 'Проверка работоспособности шлейфов, ' +
+             'контроль срабатывания извещателей';
+    }
+    return 'Проверка работоспособности системы автоматизации';
+  }
+
   global.Journals = {
-    SYSTEMS: SYSTEMS,
     load: load,
     reset: reset,
     table: table,
     bind: bind,
     buildReport: buildReport,
-    openXlsxEditor: openXlsxEditor
+    openXlsxEditor: openXlsxEditor,
+    loadLocal: loadLocal
   };
 })(window);

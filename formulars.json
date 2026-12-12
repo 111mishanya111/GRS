@@ -1,0 +1,615 @@
+[
+ {
+  "grs": "Алексеевская",
+  "system": "ОГС-ПГП",
+  "kind": "formulary",
+  "title": "Формуляр ОГС-ПГП",
+  "file": "docs/formulars/Алексеевская/ОГС-ПГП Алексеевская 20730, 20672, 20694.docx",
+  "name": "ОГС-ПГП Алексеевская 20730, 20672, 20694.docx",
+  "serials": [
+   "20730",
+   "20672",
+   "20694"
+  ],
+  "serialsText": "20730, 20672, 20694",
+  "devices": 3,
+  "toCount": 12
+ },
+ {
+  "grs": "Алексеевская",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Алексеевская/СТГ-1 Алексеевская 4864.docx",
+  "name": "СТГ-1 Алексеевская 4864.docx",
+  "serials": [
+   "4864"
+  ],
+  "serialsText": "4864",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Белая Глина",
+  "system": "ОГС-ПГП",
+  "kind": "formulary",
+  "title": "Формуляр ОГС-ПГП",
+  "file": "docs/formulars/Белая Глина/ОГС-ПГП Белая Глина 20671, 20684, 20676, 20655, 20693.docx",
+  "name": "ОГС-ПГП Белая Глина 20671, 20684, 20676, 20655, 20693.docx",
+  "serials": [
+   "20671",
+   "20684",
+   "20676",
+   "20655",
+   "20693"
+  ],
+  "serialsText": "20671, 20684, 20676, 20655, 20693",
+  "devices": 5,
+  "toCount": 12
+ },
+ {
+  "grs": "Белая Глина",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Белая Глина/СТГ-1 Белая Глина 211912.docx",
+  "name": "СТГ-1 Белая Глина 211912.docx",
+  "serials": [
+   "211912"
+  ],
+  "serialsText": "211912",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "ВИР",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/ВИР/СТГ-1 ВИР 7839.docx",
+  "name": "СТГ-1 ВИР 7839.docx",
+  "serials": [
+   "7839"
+  ],
+  "serialsText": "7839",
+  "devices": 2,
+  "toCount": 12
+ },
+ {
+  "grs": "ВИР",
+  "system": "СТМ-10",
+  "kind": "formulary",
+  "title": "Формуляр СТМ-10",
+  "file": "docs/formulars/ВИР/СТМ-10 ВИР 2419.docx",
+  "name": "СТМ-10 ВИР 2419.docx",
+  "serials": [
+   "2419"
+  ],
+  "serialsText": "2419",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Гулькевичи",
+  "system": "ОГС-ПГП",
+  "kind": "formulary",
+  "title": "Формуляр ОГС-ПГП",
+  "file": "docs/formulars/Гулькевичи/ОГС-ПГП Гулькевичи 20542, 20470, 20549, 20544, 20481, 20463, 20546, 20465, 20556, 19387, 20485, 20555, 20477, 20557, 20545, 20457, 20467.docx",
+  "name": "ОГС-ПГП Гулькевичи 20542, 20470, 20549, 20544, 20481, 20463, 20546, 20465, 20556, 19387, 20485, 20555, 20477, 20557, 20545, 20457, 20467.docx",
+  "serials": [
+   "20542",
+   "20470",
+   "20549",
+   "20544",
+   "20481",
+   "20463",
+   "20546",
+   "20465",
+   "20556",
+   "19387",
+   "20485",
+   "20555",
+   "20477",
+   "20557",
+   "20545",
+   "20457",
+   "20467"
+  ],
+  "serialsText": "20542, 20470, 20549, 20544, 20481, 20463, 20546, 20465, 20556, 19387, 20485, 20555, 20477, 20557, 20545, 20457, 20467",
+  "devices": 17,
+  "toCount": 12
+ },
+ {
+  "grs": "Гулькевичи",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Гулькевичи/СТГ-1 Гулькевичи 4476.docx",
+  "name": "СТГ-1 Гулькевичи 4476.docx",
+  "serials": [
+   "4476"
+  ],
+  "serialsText": "4476",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Еремизино-Борисовская",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Еремизино-Борисовская/СТГ-1 Еремизино-Борисовская 211882.docx",
+  "name": "СТГ-1 Еремизино-Борисовская 211882.docx",
+  "serials": [
+   "211882"
+  ],
+  "serialsText": "211882",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Еремизино-Борисовская",
+  "system": "СТМ-10",
+  "kind": "formulary",
+  "title": "Формуляр СТМ-10",
+  "file": "docs/formulars/Еремизино-Борисовская/СТМ-10 Еремизино-Борисовская 863.docx",
+  "name": "СТМ-10 Еремизино-Борисовская 863.docx",
+  "serials": [
+   "863"
+  ],
+  "serialsText": "863",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Ильинская",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Ильинская/СТГ-1 Ильинская 2880.docx",
+  "name": "СТГ-1 Ильинская 2880.docx",
+  "serials": [
+   "2880"
+  ],
+  "serialsText": "2880",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Ильинская",
+  "system": "СТМ-10",
+  "kind": "formulary",
+  "title": "Формуляр СТМ-10",
+  "file": "docs/formulars/Ильинская/СТМ-10 Ильинская 256.docx",
+  "name": "СТМ-10 Ильинская 256.docx",
+  "serials": [
+   "256"
+  ],
+  "serialsText": "256",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Кропоткин",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Кропоткин/СТГ-1 Кропоткин 4427.docx",
+  "name": "СТГ-1 Кропоткин 4427.docx",
+  "serials": [
+   "4427"
+  ],
+  "serialsText": "4427",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Ловлинская",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Ловлинская/СТГ-1 Ловлинская 7074, 2845, 4560.docx",
+  "name": "СТГ-1 Ловлинская 7074, 2845, 4560.docx",
+  "serials": [
+   "7074",
+   "2845",
+   "4560"
+  ],
+  "serialsText": "7074, 2845, 4560",
+  "devices": 3,
+  "toCount": 12
+ },
+ {
+  "grs": "Ловлинская",
+  "system": "СТМ-10",
+  "kind": "formulary",
+  "title": "Формуляр СТМ-10",
+  "file": "docs/formulars/Ловлинская/СТМ-10 Ловлинская 867.docx",
+  "name": "СТМ-10 Ловлинская 867.docx",
+  "serials": [
+   "867"
+  ],
+  "serialsText": "867",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Малороссийская",
+  "system": "ОГС-ПГП",
+  "kind": "formulary",
+  "title": "Формуляр ОГС-ПГП",
+  "file": "docs/formulars/Малороссийская/ОГС-ПГП Малороссийская 16935, 21520, 16924.docx",
+  "name": "ОГС-ПГП Малороссийская 16935, 21520, 16924.docx",
+  "serials": [
+   "16935",
+   "21520",
+   "16924"
+  ],
+  "serialsText": "16935, 21520, 16924",
+  "devices": 3,
+  "toCount": 12
+ },
+ {
+  "grs": "Малороссийская",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Малороссийская/СТГ-1 Малороссийская 7074.docx",
+  "name": "СТГ-1 Малороссийская 7074.docx",
+  "serials": [
+   "7074"
+  ],
+  "serialsText": "7074",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Незамаевская",
+  "system": "ОГС-ПГП",
+  "kind": "formulary",
+  "title": "Формуляр ОГС-ПГП",
+  "file": "docs/formulars/Незамаевская/ОГС-ПГП Незамаевская 16925, 16946, 16923.docx",
+  "name": "ОГС-ПГП Незамаевская 16925, 16946, 16923.docx",
+  "serials": [
+   "16925",
+   "16946",
+   "16923"
+  ],
+  "serialsText": "16925, 16946, 16923",
+  "devices": 3,
+  "toCount": 12
+ },
+ {
+  "grs": "Незамаевская",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Незамаевская/СТГ-1 Незамаевская 7071.docx",
+  "name": "СТГ-1 Незамаевская 7071.docx",
+  "serials": [
+   "7071"
+  ],
+  "serialsText": "7071",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Новолеушковская",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Новолеушковская/СТГ-1 Новолеушковская 4504.docx",
+  "name": "СТГ-1 Новолеушковская 4504.docx",
+  "serials": [
+   "4504"
+  ],
+  "serialsText": "4504",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Новолеушковская",
+  "system": "СТМ-10",
+  "kind": "formulary",
+  "title": "Формуляр СТМ-10",
+  "file": "docs/formulars/Новолеушковская/СТМ-10 Новолеушковская 868.docx",
+  "name": "СТМ-10 Новолеушковская 868.docx",
+  "serials": [
+   "868"
+  ],
+  "serialsText": "868",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Новопавловская",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Новопавловская/СТГ-1 Новопавловская 4377.docx",
+  "name": "СТГ-1 Новопавловская 4377.docx",
+  "serials": [
+   "4377"
+  ],
+  "serialsText": "4377",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Новопавловская",
+  "system": "СТМ-10",
+  "kind": "formulary",
+  "title": "Формуляр СТМ-10",
+  "file": "docs/formulars/Новопавловская/СТМ-10 Новопавловская 1647.docx",
+  "name": "СТМ-10 Новопавловская 1647.docx",
+  "serials": [
+   "1647"
+  ],
+  "serialsText": "1647",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Новопокровская",
+  "system": "ОГС-ПГП",
+  "kind": "formulary",
+  "title": "Формуляр ОГС-ПГП",
+  "file": "docs/formulars/Новопокровская/ОГС-ПГП Новопокровская 16913, 21521, 16950.docx",
+  "name": "ОГС-ПГП Новопокровская 16913, 21521, 16950.docx",
+  "serials": [
+   "16913",
+   "21521",
+   "16950"
+  ],
+  "serialsText": "16913, 21521, 16950",
+  "devices": 3,
+  "toCount": 12
+ },
+ {
+  "grs": "Новопокровская",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Новопокровская/СТГ-1 Новопокровская 4369.docx",
+  "name": "СТГ-1 Новопокровская 4369.docx",
+  "serials": [
+   "4369"
+  ],
+  "serialsText": "4369",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Новоукраинская",
+  "system": "СГГ-6М",
+  "kind": "formulary",
+  "title": "Формуляр СГГ-6М",
+  "file": "docs/formulars/Новоукраинская/СГГ-6М Новоукраинская 5500.docx",
+  "name": "СГГ-6М Новоукраинская 5500.docx",
+  "serials": [
+   "5500"
+  ],
+  "serialsText": "5500",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Новоукраинская",
+  "system": "СОУ-1",
+  "kind": "formulary",
+  "title": "Формуляр СОУ-1",
+  "file": "docs/formulars/Новоукраинская/СОУ-1 Новоукраинская 3894.docx",
+  "name": "СОУ-1 Новоукраинская 3894.docx",
+  "serials": [
+   "3894"
+  ],
+  "serialsText": "3894",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Новоукраинская",
+  "system": "СТМ-10",
+  "kind": "formulary",
+  "title": "Формуляр СТМ-10",
+  "file": "docs/formulars/Новоукраинская/СТМ-10 Новоукраинская 1733.docx",
+  "name": "СТМ-10 Новоукраинская 1733.docx",
+  "serials": [
+   "1733"
+  ],
+  "serialsText": "1733",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Отрадная",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Отрадная/СТГ-1 Отрадная 4391.docx",
+  "name": "СТГ-1 Отрадная 4391.docx",
+  "serials": [
+   "4391"
+  ],
+  "serialsText": "4391",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Отрадная",
+  "system": "СТМ-10",
+  "kind": "formulary",
+  "title": "Формуляр СТМ-10",
+  "file": "docs/formulars/Отрадная/СТМ-10 Отрадная 398.docx",
+  "name": "СТМ-10 Отрадная 398.docx",
+  "serials": [
+   "398"
+  ],
+  "serialsText": "398",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Привольный",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Привольный/СТГ-1 Привольный 456.docx",
+  "name": "СТГ-1 Привольный 456.docx",
+  "serials": [
+   "456"
+  ],
+  "serialsText": "456",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Прогресс",
+  "system": "СГОЭС",
+  "kind": "formulary",
+  "title": "Формуляр СГОЭС",
+  "file": "docs/formulars/Прогресс/СГОЭС Прогресс 50919, 51747.docx",
+  "name": "СГОЭС Прогресс 50919, 51747.docx",
+  "serials": [
+   "50919",
+   "51747"
+  ],
+  "serialsText": "50919, 51747",
+  "devices": 2,
+  "toCount": 12
+ },
+ {
+  "grs": "Прогресс",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Прогресс/СТГ-1 Прогресс 2847.docx",
+  "name": "СТГ-1 Прогресс 2847.docx",
+  "serials": [
+   "2847"
+  ],
+  "serialsText": "2847",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Северный",
+  "system": "ОГС-ПГП",
+  "kind": "formulary",
+  "title": "Формуляр ОГС-ПГП",
+  "file": "docs/formulars/Северный/ОГС-ПГП Северный 20797, 20818, 20756, 20752.docx",
+  "name": "ОГС-ПГП Северный 20797, 20818, 20756, 20752.docx",
+  "serials": [
+   "20797",
+   "20818",
+   "20756",
+   "20752"
+  ],
+  "serialsText": "20797, 20818, 20756, 20752",
+  "devices": 4,
+  "toCount": 12
+ },
+ {
+  "grs": "Северный",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Северный/СТГ-1 Северный 4501.docx",
+  "name": "СТГ-1 Северный 4501.docx",
+  "serials": [
+   "4501"
+  ],
+  "serialsText": "4501",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Тихорецк",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Тихорецк/СТГ-1 Тихорецк 4813.docx",
+  "name": "СТГ-1 Тихорецк 4813.docx",
+  "serials": [
+   "4813"
+  ],
+  "serialsText": "4813",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Тихорецк",
+  "system": "СТМ-10",
+  "kind": "formulary",
+  "title": "Формуляр СТМ-10",
+  "file": "docs/formulars/Тихорецк/СТМ-10 Тихорецк 205, 869.docx",
+  "name": "СТМ-10 Тихорецк 205, 869.docx",
+  "serials": [
+   "205",
+   "869"
+  ],
+  "serialsText": "205, 869",
+  "devices": 2,
+  "toCount": 12
+ },
+ {
+  "grs": "Туркино",
+  "system": "ОГС-ПГП",
+  "kind": "formulary",
+  "title": "Формуляр ОГС-ПГП",
+  "file": "docs/formulars/Туркино/ОГС-ПГП Туркино 24641, 24692, 24685, 24686.docx",
+  "name": "ОГС-ПГП Туркино 24641, 24692, 24685, 24686.docx",
+  "serials": [
+   "24641",
+   "24692",
+   "24685",
+   "24686"
+  ],
+  "serialsText": "24641, 24692, 24685, 24686",
+  "devices": 4,
+  "toCount": 12
+ },
+ {
+  "grs": "Туркино",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Туркино/СТГ-1 Туркино 4224.docx",
+  "name": "СТГ-1 Туркино 4224.docx",
+  "serials": [
+   "4224"
+  ],
+  "serialsText": "4224",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Центральный",
+  "system": "СТГ-1",
+  "kind": "formulary",
+  "title": "Формуляр СТГ-1",
+  "file": "docs/formulars/Центральный/СТГ-1 Центральный 4830.docx",
+  "name": "СТГ-1 Центральный 4830.docx",
+  "serials": [
+   "4830"
+  ],
+  "serialsText": "4830",
+  "devices": 1,
+  "toCount": 12
+ },
+ {
+  "grs": "Центральный",
+  "system": "СТМ-10",
+  "kind": "formulary",
+  "title": "Формуляр СТМ-10",
+  "file": "docs/formulars/Центральный/СТМ-10 Центральный 2254, 288.docx",
+  "name": "СТМ-10 Центральный 2254, 288.docx",
+  "serials": [
+   "2254",
+   "288"
+  ],
+  "serialsText": "2254, 288",
+  "devices": 2,
+  "toCount": 12
+ }
+]

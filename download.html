@@ -90,10 +90,11 @@
 
   <div class="dl-head">
     <img src="img/logo.jpg" alt="" class="dl-logo">
-    <div>
+    <div style="flex:1">
       <div class="dl-title">База ЛПУМГ</div>
       <div class="dl-sub">Березанское ЛПУМГ · мобильное приложение</div>
     </div>
+    <a class="dl-home" href="/">Главная</a>
   </div>
 
   <div class="dl-card">
@@ -105,9 +106,22 @@
           Версия: <b id="verName">—</b><br>
           Обновлено: <b id="verDate">—</b><br>
           Размер: <b id="verSize">—</b><br>
-          Android: <b>6.0 и выше</b>
+          <span id="osReq">Android: <b>6.0 и выше</b></span>
         </div>
       </div>
+    </div>
+
+    <div class="os-pick" id="osPick">
+      <button class="os-btn active" data-os="android">
+        <span class="os-icon">🤖</span>
+        <span class="os-name">Android</span>
+        <span class="os-hint">APK-файл</span>
+      </button>
+      <button class="os-btn" data-os="ios">
+        <span class="os-icon"></span>
+        <span class="os-name">iPhone / iPad</span>
+        <span class="os-hint">iOS 16.4 и выше</span>
+      </button>
     </div>
 
     <div id="verNotes" class="dl-app-meta" style="margin-top:14px"></div>
@@ -130,8 +144,8 @@
     </table>
   </div>
 
-  <div class="dl-card">
-    <div class="dl-h2">Установка</div>
+  <div class="dl-card" id="installAndroid">
+    <div class="dl-h2">Установка на Android</div>
     <ol class="dl-steps">
       <li>Скачайте файл <b>База ЛПУМГ.apk</b> на телефон</li>
       <li>Откройте файл в проводнике телефона</li>
@@ -142,6 +156,24 @@
       Приложение подписано, но не опубликовано в Google Play — поэтому Android
       показывает предупреждение. Это нормально для внутреннего приложения организации.
     </div>
+  </div>
+
+  <div class="dl-card" id="installIos" style="display:none">
+    <div class="dl-h2">Установка на iPhone и iPad</div>
+    <ol class="dl-steps">
+      <li>Откройте сайт в браузере <b>Safari</b></li>
+      <li>Нажмите кнопку «Поделиться» <b>⎙</b> внизу экрана</li>
+      <li>Выберите <b>«На экран „Домой“»</b></li>
+      <li>Нажмите «Добавить» — иконка появится на рабочем столе</li>
+    </ol>
+    <div class="dl-note">
+      В App Store приложение не публикуется. На iPhone сайт ставится как
+      веб-приложение — работает так же, отдельной иконкой, без адресной строки.
+      Нужен iOS 16.4 или новее.
+    </div>
+    <a class="dl-big" id="iosInstall" href="/" style="text-decoration:none;text-align:center;display:block;margin-top:14px">
+      Открыть сайт для установки
+    </a>
   </div>
 
   <div class="dl-card">
@@ -183,6 +215,52 @@
   }
 
   /* ---------- загрузка сведений о версии ---------- */
+  /* ---------- выбор операционной системы ---------- */
+  var CURRENT_OS = 'android';
+
+  function setOS(os) {
+    CURRENT_OS = os;
+
+    Array.prototype.slice.call(document.querySelectorAll('.os-btn'))
+      .forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-os') === os);
+      });
+
+    var andCard = document.getElementById('installAndroid');
+    var iosCard = document.getElementById('installIos');
+    if (andCard) andCard.style.display = (os === 'android') ? '' : 'none';
+    if (iosCard) iosCard.style.display = (os === 'ios') ? '' : 'none';
+
+    var req = document.getElementById('osReq');
+    if (req) {
+      req.innerHTML = (os === 'ios')
+        ? 'iOS: <b>16.4 и выше</b>'
+        : 'Android: <b>6.0 и выше</b>';
+    }
+
+    var btn = document.getElementById('dlBtn');
+    if (btn && info) {
+      if (os === 'ios') {
+        btn.textContent = 'Открыть сайт и установить';
+        btn.className = 'dl-big';
+        btn.removeAttribute('download');
+        btn.setAttribute('href', '/');
+        btn.onclick = null;
+      } else {
+        fillAndroidBtn(info);
+      }
+    }
+  }
+
+  /* определяем ОС автоматически */
+  function guessOS() {
+    var ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+    // iPadOS 13+ представляется как Mac
+    if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return 'ios';
+    return 'android';
+  }
+
   function load() {
     fetch(VERSION_URL, { cache: 'no-store' })
       .then(function (r) {
@@ -202,26 +280,7 @@
             escapeHtml(data.notes);
         }
 
-        var btn = document.getElementById('dlBtn');
-        var chunks = data.chunks || [];
-
-        if (chunks.length) {
-          btn.textContent = 'Скачать приложение (' + (data.size || '') + ')';
-          btn.className = 'dl-big';
-          btn.removeAttribute('href');
-          btn.addEventListener('click', function (e) {
-            e.preventDefault();
-            downloadChunks(chunks, data);
-          });
-        } else if (data.download) {
-          btn.textContent = 'Скачать приложение (' + (data.size || '') + ')';
-          btn.className = 'dl-big';
-          btn.setAttribute('href', data.download);
-          btn.setAttribute('download', '');
-        } else {
-          btn.textContent = 'Файл готовится к публикации';
-          btn.className = 'dl-big disabled';
-        }
+        fillAndroidBtn(data);
       })
       .catch(function (e) {
         setText('verName', 'не удалось получить');
@@ -230,6 +289,34 @@
         btn.className = 'dl-big disabled';
         console.error(e);
       });
+  }
+
+  /* кнопка скачивания для Android */
+  function fillAndroidBtn(data) {
+    var btn = document.getElementById('dlBtn');
+    if (!btn) return;
+
+    var chunks = data.chunks || [];
+
+    if (chunks.length) {
+      btn.textContent = 'Скачать приложение (' + (data.size || '') + ')';
+      btn.className = 'dl-big';
+      btn.removeAttribute('href');
+      btn.onclick = function (e) {
+        e.preventDefault();
+        downloadChunks(chunks, data);
+      };
+    } else if (data.download) {
+      btn.textContent = 'Скачать приложение (' + (data.size || '') + ')';
+      btn.className = 'dl-big';
+      btn.setAttribute('href', data.download);
+      btn.setAttribute('download', '');
+      btn.onclick = null;
+    } else {
+      btn.textContent = 'Файл готовится к публикации';
+      btn.className = 'dl-big disabled';
+      btn.onclick = null;
+    }
   }
 
   function escapeHtml(s) {
@@ -295,6 +382,15 @@
 
     next(0);
   }
+
+  setOS(guessOS());
+
+  Array.prototype.slice.call(document.querySelectorAll('.os-btn'))
+    .forEach(function (b) {
+      b.addEventListener('click', function () {
+        setOS(b.getAttribute('data-os'));
+      });
+    });
 
   load();
 })();

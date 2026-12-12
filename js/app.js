@@ -79,7 +79,9 @@
     { id: 'poverka', name: 'Поверка' },
     { id: 'expiry', name: 'Окончание поверки' },
     { id: 'si', name: 'СИ на ГРС' },
-    { id: 'passwords', name: 'Пароли' }
+    { id: 'actpeople', name: 'Данные для актов' },
+    { id: 'outbox', name: 'Данные на отправку' },
+    { id: 'passwords', name: 'Безопасность' }
   ];
 
   var App = {
@@ -88,7 +90,17 @@
     toastTimer: null,
 
     /* ---------- инициализация ---------- */
+    isApp: function () {
+      return !!(global.Capacitor && global.Capacitor.isNativePlatform &&
+                global.Capacitor.isNativePlatform());
+    },
+
     init: function () {
+      // признак мобильного приложения — включает особую шапку
+      if (App.isApp()) {
+        document.body.classList.add('is-app');
+      }
+
       bindLogin();
       bindModal();
 
@@ -207,9 +219,14 @@
       }
 
       // остальные вкладки — во втором ряду
+      var outN = (typeof Offline !== 'undefined') ? Offline.count() : 0;
+
       var nav = allowed.map(function (t) {
+        var badge = (t.id === 'outbox' && outN > 0)
+          ? '<span class="nav-badge-out">' + outN + '</span>'
+          : '';
         return '<button class="nav-link' + (t.id === App.currentTab ? ' active' : '') +
-          '" data-tab="' + t.id + '">' + t.name + '</button>';
+          '" data-tab="' + t.id + '">' + t.name + badge + '</button>';
       }).join('');
 
       navBox.innerHTML = nav;
@@ -2156,6 +2173,2432 @@
       });
     },
 
+    /* ============================================================
+       ПЕЧАТЬ АКТОВ В PDF
+       ============================================================ */
+    openPrintActsPdf: function () {
+      App.loadActsFromServer().then(function (res) {
+        App.renderPrintActsPdf(res.acts, res.objects);
+      });
+    },
+
+    /* актуальный список актов: с сервера (папка) + локальные */
+    loadActsFromServer: function () {
+      return Promise.all([
+        // сервер отдаёт реальное содержимое папки
+        fetch('/api/list-acts', { cache: 'no-cache' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .catch(function () { return null; }),
+        fetch('created_acts.json', { cache: 'no-cache' })
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .catch(function () { return []; }),
+        fetch('act_objects.json', { cache: 'no-cache' })
+          .then(function (r) { return r.ok ? r.json() : {}; })
+          .catch(function () { return {}; })
+      ]).then(function (res) {
+        var fromServer = res[0];
+        var base = res[1] || [];
+        var objects = res[2] || {};
+
+        // на сервере — реальные файлы; иначе — реестр
+        var files = Array.isArray(fromServer) ? fromServer : base;
+
+        // добавляем локально созданные в этой сессии
+        var local = App.getCreatedActs();
+        var seen = {};
+        files.forEach(function (x) { seen[App.actKey(x)] = 1; });
+
+        var acts = local.filter(function (x) {
+          // локальную запись показываем только если файл есть на сервере
+          if (!Array.isArray(fromServer)) return true;
+          return seen[App.actKey(x)] || true;
+        });
+
+        // объединяем: файлы сервера — основа
+        var merged = files.slice();
+        local.forEach(function (x) {
+          var has = merged.some(function (y) {
+            return App.actKey(y) === App.actKey(x) && y.file === x.file;
+          });
+          if (!has) merged.push(x);
+        });
+
+        return { acts: merged, objects: objects };
+      });
+    },
+
+    renderPrintActsPdf: function (created, objects) {
+      objects = objects || {};
+
+      if (!created.length) {
+        return App.toast(
+          'В папке «Создано из сайта» пока нет актов — создайте их кнопкой ' +
+          '«Заполнить АКТ»', 'error');
+      }
+
+      // ГРС — только те, у которых есть созданные акты
+      var grsSet = {};
+      created.forEach(function (x) { grsSet[x.grs] = 1; });
+      var grsList = Object.keys(grsSet).sort(function (a, b) {
+        return a.localeCompare(b, 'ru');
+      });
+
+      // системы — только те, что есть в созданных актах
+      var sysSet = {};
+      created.forEach(function (x) { sysSet[x.system] = 1; });
+      var sysList = Object.keys(sysSet).sort(function (a, b) {
+        return a.localeCompare(b, 'ru');
+      });
+
+      // месяцы и годы — из созданных
+      var monSet = {};
+      var yearSet = {};
+      created.forEach(function (x) {
+        if (x.month) monSet[x.month] = 1;
+        if (x.year) yearSet[x.year] = 1;
+      });
+      var months = Object.keys(monSet).map(Number)
+        .sort(function (a, b) { return a - b; });
+      var years = Object.keys(yearSet).map(Number)
+        .sort(function (a, b) { return a - b; });
+
+      if (!months.length) months = [new Date().getMonth() + 1];
+      if (!years.length) years = [new Date().getFullYear()];
+
+      function chk(cls, value, label, extra) {
+        return '<label class="fg-check"><input type="checkbox" class="' + cls +
+          '" value="' + esc(String(value)) + '"' +
+          (extra ? ' ' + extra : '') + ' checked> ' + esc(label) + '</label>';
+      }
+
+      var grsHtml = grsList.map(function (g) {
+        var n = created.filter(function (x) { return x.grs === g; }).length;
+        return chk('pp-grs', g, g + ' (' + n + ')');
+      }).join('');
+
+      var sysHtml = sysList.map(function (s) {
+        var n = created.filter(function (x) { return x.system === s; }).length;
+        return chk('pp-sys', s, s + ' (' + n + ')');
+      }).join('');
+
+      var body =
+        '<div class="fgis-intro">' +
+        'Печатаются <strong>только акты из папки «Создано из сайта»</strong>. ' +
+        'Всего: <strong>' + created.length + '</strong> шт.</div>' +
+
+        '<div class="pp-period">' +
+        '<div class="form-group"><label class="form-label">Месяц</label>' +
+        '<select class="select" id="ppMonth">' +
+        months.map(function (m) {
+          return '<option value="' + m + '">' + Acts.MONTHS[m - 1] + '</option>';
+        }).join('') + '</select></div>' +
+        '<div class="form-group"><label class="form-label">Год</label>' +
+        '<select class="select" id="ppYear">' +
+        years.map(function (y) {
+          return '<option value="' + y + '">' + y + '</option>';
+        }).join('') + '</select></div>' +
+        '</div>' +
+
+        '<div class="pp-filters">' +
+        '<div class="pp-col"><div class="pp-title">ГРС' +
+        '<button class="btn btn-xs btn-ghost pp-all" data-t="pp-grs">все</button>' +
+        '</div>' + grsHtml + '</div>' +
+
+        '<div class="pp-col"><div class="pp-title">Система' +
+        '<button class="btn btn-xs btn-ghost pp-all" data-t="pp-sys">все</button>' +
+        '</div>' + sysHtml + '</div>' +
+        '</div>' +
+
+        '<div id="ppList" class="pp-list"></div>';
+
+      App.openModal({
+        title: 'Печать актов',
+        body: body,
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="ppCancel">Закрыть</button>' +
+                '<button class="btn btn-ghost" id="ppRefresh">Обновить</button>' +
+                '<button class="btn btn-ghost" id="ppDelete">Удалить акты</button>' +
+                '<button class="btn btn-primary" id="ppGo">' +
+                'Открыть и печатать</button>',
+        after: function () {
+          var listBox = document.getElementById('ppList');
+
+          function selected(cls) {
+            return Array.prototype.slice.call(
+              document.querySelectorAll('.' + cls + ':checked')
+            ).map(function (c) { return c.value; });
+          }
+
+          function period() {
+            return {
+              month: parseInt(document.getElementById('ppMonth').value, 10),
+              year: parseInt(document.getElementById('ppYear').value, 10)
+            };
+          }
+
+          // отбираем файлы из папки
+          function matches() {
+            var g = selected('pp-grs');
+            var s = selected('pp-sys');
+            var p = period();
+
+            return created.filter(function (x) {
+              return g.indexOf(x.grs) >= 0 &&
+                     s.indexOf(x.system) >= 0 &&
+                     x.month === p.month && x.year === p.year;
+            });
+          }
+
+          function update() {
+            var rows = matches();
+
+            if (!rows.length) {
+              listBox.innerHTML = '<div class="empty">' +
+                'За этот месяц актов нет</div>';
+              return;
+            }
+
+            var html = '<div class="pp-count">К печати: <strong>' +
+              rows.length + '</strong> актов</div>' +
+              '<div class="table-wrap" style="max-height:230px;overflow-y:auto">' +
+              '<table class="data"><thead><tr><th class="num">№</th>' +
+              '<th>ГРС</th><th>Месяц</th><th>Система</th><th>Файл</th>' +
+              '</tr></thead><tbody>';
+
+            rows.sort(function (a, b) {
+              if (a.grs !== b.grs) return a.grs.localeCompare(b.grs, 'ru');
+              return a.system.localeCompare(b.system, 'ru');
+            }).forEach(function (x, i) {
+              html += '<tr><td class="num">' + (i + 1) + '</td>' +
+                '<td>' + esc(x.grs) + '</td>' +
+                '<td>' + esc(Acts.MONTHS[x.month - 1]) + ' ' + x.year + '</td>' +
+                '<td>' + esc(x.system) + '</td>' +
+                '<td style="font-size:11px;color:var(--grey-600)">' +
+                esc(x.file || '—') + '</td></tr>';
+            });
+
+            html += '</tbody></table></div>';
+            listBox.innerHTML = html;
+          }
+
+          Array.prototype.slice.call(
+            document.querySelectorAll('.pp-grs,.pp-sys')
+          ).forEach(function (c) { c.addEventListener('change', update); });
+
+          ['ppMonth', 'ppYear'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.addEventListener('change', update);
+          });
+
+          Array.prototype.slice.call(document.querySelectorAll('.pp-all')).forEach(function (b) {
+            b.addEventListener('click', function () {
+              var cls = b.getAttribute('data-t');
+              var boxes = Array.prototype.slice.call(document.querySelectorAll('.' + cls));
+              var allOn = boxes.every(function (c) { return c.checked; });
+              boxes.forEach(function (c) { c.checked = !allOn; });
+              update();
+            });
+          });
+
+          document.getElementById('ppCancel').addEventListener('click', App.closeModal);
+
+          // обновить список из папки
+          document.getElementById('ppRefresh').addEventListener('click', function () {
+            var b = document.getElementById('ppRefresh');
+            b.disabled = true;
+            b.textContent = 'Обновляю…';
+
+            App.loadActsFromServer().then(function (res) {
+              App.closeModal();
+              App.renderPrintActsPdf(res.acts, res.objects);
+              App.toast('Список обновлён: ' + res.acts.length + ' актов',
+                        'success');
+            }).catch(function () {
+              b.disabled = false;
+              b.textContent = 'Обновить';
+              App.toast('Не удалось обновить', 'error');
+            });
+          });
+
+          // удалить акты
+          document.getElementById('ppDelete').addEventListener('click', function () {
+            App.openDeleteActs();
+          });
+
+          document.getElementById('ppGo').addEventListener('click', function () {
+            var rows = matches();
+            if (!rows.length) return App.toast('Нечего печатать', 'error');
+            App.openCreatedActs(rows);
+          });
+
+          // выбираем самый свежий месяц
+          var last = created.slice().sort(function (a, b) {
+            return (b.year - a.year) || (b.month - a.month);
+          })[0];
+          if (last) {
+            var mSel = document.getElementById('ppMonth');
+            var ySel = document.getElementById('ppYear');
+            if (mSel) mSel.value = last.month;
+            if (ySel) ySel.value = last.year;
+          }
+
+          update();
+        }
+      });
+    },
+
+    /* ============================================================
+       ЖУРНАЛ ЭКСПЛУАТАЦИИ СИСТЕМ ППЗ
+       ============================================================ */
+    openPPZ: function (grs) {
+      var recs = App.getJournalRecords('ppz').filter(function (r) {
+        return r.grs === grs;
+      });
+
+      var canEdit = Auth.isAdmin() || Auth.canRemoveNote();
+
+      var html =
+        '<div class="ppz-head">' +
+        '<div class="ppz-org">Березанское ЛПУМГ</div>' +
+        '<div class="ppz-title">ЖУРНАЛ</div>' +
+        '<div class="ppz-sub">эксплуатации систем противопожарной защиты</div>' +
+        '<div class="ppz-grs">ГРС ' + esc(grs) + '</div>' +
+        '</div>';
+
+      // две таблицы: АСПС и СОУЭ
+      function tableFor(title, install) {
+        var rows = [];
+
+        recs.forEach(function (r) {
+          var items = (r.rows || []).filter(function (x) {
+            return x.install === install;
+          });
+          items.forEach(function (x) {
+            rows.push({
+              date: r.date,
+              install: x.install,
+              works: x.works,
+              result: x.result,
+              who: x.who
+            });
+          });
+        });
+
+        var body = '';
+        if (rows.length) {
+          rows.forEach(function (x, i) {
+            body += '<tr>' +
+              '<td class="num">' + (i + 1) + '</td>' +
+              '<td>' + esc(x.date) + '</td>' +
+              '<td>' + esc(x.install) + '</td>' +
+              '<td>' + esc(x.works) + '</td>' +
+              '<td>' + esc(x.result) + '</td>' +
+              '<td>' + esc(x.who) + '</td>' +
+              '<td class="sign-cell"></td>' +
+              '</tr>';
+          });
+        } else {
+          body = '<tr><td colspan="7" style="text-align:center;' +
+            'color:#888;padding:14px">Записей нет</td></tr>';
+        }
+
+        return '<div class="ppz-section">' +
+          '<div class="ppz-sec-title">' + esc(title) + '</div>' +
+          '<div class="table-wrap"><table class="data ppz-table">' +
+          '<thead><tr>' +
+          '<th class="num">№</th>' +
+          '<th>Дата</th>' +
+          '<th>Наименование установки</th>' +
+          '<th>Вид работ</th>' +
+          '<th>Результат</th>' +
+          '<th>Работы проведены</th>' +
+          '<th>Подпись</th>' +
+          '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
+      }
+
+      html += tableFor(
+        'Раздел X. Автоматическая установка пожарной сигнализации',
+        'Система АСПС');
+
+      html += tableFor(
+        'Раздел XI. Система оповещения и управления эвакуацией',
+        'Система СОУЭ');
+
+      if (!canEdit) {
+        html += '<div class="dl-note" style="margin-top:12px">' +
+          'Просмотр. Вносить записи может только администратор ' +
+          'или приборист.</div>';
+      }
+
+      App.openModal({
+        title: 'Журнал ППЗ — ' + grs,
+        body: '<div class="ppz-wrap">' + html + '</div>',
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="ppzClose">Закрыть</button>' +
+                '<button class="btn btn-ghost" id="ppzPrint">Печать</button>' +
+                (canEdit
+                  ? '<button class="btn btn-primary" id="ppzAdd">' +
+                    'Добавить запись</button>'
+                  : ''),
+        after: function () {
+          document.getElementById('ppzClose')
+            .addEventListener('click', App.closeModal);
+
+          document.getElementById('ppzPrint').addEventListener('click', function () {
+            window.print();
+          });
+
+          var addBtn = document.getElementById('ppzAdd');
+          if (addBtn) {
+            addBtn.addEventListener('click', function () {
+              App.openPPZAdd(grs);
+            });
+          }
+        }
+      });
+    },
+
+    /* добавить запись в журнал ППЗ */
+    openPPZAdd: function (grs) {
+      var people = (typeof ActPeople !== 'undefined')
+        ? ActPeople.options('ppz') : [];
+
+      var opts = people.map(function (o, i) {
+        return '<option value="' + esc(o.value) + '"' +
+          (i === 0 ? ' selected' : '') + '>' + esc(o.label) + '</option>';
+      }).join('');
+
+      if (!opts) {
+        opts = '<option value="">— заполните «Данные для актов» → ППЗ —</option>';
+      }
+
+      var body =
+        '<div class="fgis-intro">Запись в журнал ППЗ по ГРС <strong>' +
+        esc(grs) + '</strong></div>' +
+
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">Дата работ</label>' +
+        '<input type="date" class="input" id="ppzDate"></div>' +
+        '<div class="form-group grow"><label class="form-label">' +
+        'Кто проводил (ППЗ)</label>' +
+        '<select class="select" id="ppzWho">' + opts + '</select></div>' +
+        '</div>' +
+
+        '<div class="dl-note" style="margin-top:12px">' +
+        'Запись появится в разделах X (АСПС) и XI (СОУЭ).</div>';
+
+      App.openModal({
+        title: 'Добавить запись ППЗ',
+        body: body,
+        footer: '<button class="btn btn-ghost" id="ppzCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="ppzSave">Добавить</button>',
+        after: function () {
+          var d = document.getElementById('ppzDate');
+          if (d) d.value = new Date().toISOString().slice(0, 10);
+
+          document.getElementById('ppzCancel')
+            .addEventListener('click', App.closeModal);
+
+          document.getElementById('ppzSave').addEventListener('click', function () {
+            var date = document.getElementById('ppzDate').value;
+            var who = document.getElementById('ppzWho').value;
+
+            if (!date) return App.toast('Укажите дату', 'error');
+            if (!who) {
+              return App.toast('Заполните «Данные для актов» → ППЗ', 'error');
+            }
+
+            try {
+              var key = 'grs_journal_ppz';
+              var raw = localStorage.getItem(key);
+              var list = raw ? JSON.parse(raw) : [];
+
+              list.unshift({
+                id: 'p' + Date.now().toString(36),
+                grs: grs,
+                system: 'Пожарная сигнализация',
+                date: date,
+                kind: 'ppz',
+                title: 'Журнал эксплуатации систем ППЗ',
+                ppzWho: who,
+                rows: [
+                  { install: 'Система АСПС',
+                    works: 'Работы выполнены согласно регламента',
+                    result: 'Замечаний нет', who: who },
+                  { install: 'Система СОУЭ',
+                    works: 'Работы выполнены согласно регламента',
+                    result: 'Замечаний нет', who: who }
+                ],
+                created: new Date().toISOString()
+              });
+
+              localStorage.setItem(key, JSON.stringify(list));
+              App.closeModal();
+              App.toast('Запись добавлена', 'success');
+              App.openPPZ(grs);
+            } catch (e) {
+              App.toast('Ошибка: ' + e.message, 'error');
+            }
+          });
+        }
+      });
+    },
+
+    /* ============================================================
+       УДАЛЕНИЕ АКТОВ
+       ============================================================ */
+    openDeleteActs: function () {
+      App.loadActsFromServer().then(function (res) {
+        var acts = res.acts || [];
+
+        if (!acts.length) {
+          return App.toast('Актов в папке нет', 'error');
+        }
+
+        App.renderDeleteActs(acts);
+      });
+    },
+
+    renderDeleteActs: function (acts) {
+      function uniq(arr) {
+        var seen = {};
+        return arr.filter(function (v) {
+          if (seen[v]) return false;
+          seen[v] = 1;
+          return true;
+        });
+      }
+
+      var grsList = uniq(acts.map(function (x) { return x.grs; })).sort();
+      var sysList = uniq(acts.map(function (x) { return x.system; })).sort();
+      var years = uniq(acts.map(function (x) { return x.year; }))
+        .sort(function (a, b) { return a - b; });
+      var months = uniq(acts.map(function (x) { return x.month; }))
+        .sort(function (a, b) { return a - b; });
+
+      function chk(cls, value, label) {
+        return '<label class="fg-check"><input type="checkbox" class="' + cls +
+          '" value="' + esc(String(value)) + '"> ' + esc(label) + '</label>';
+      }
+
+      var body =
+        '<div class="fgis-intro" style="color:var(--red)">' +
+        '<strong>Удаление актов из папки «Создано из сайта».</strong><br>' +
+        'Файлы удаляются с компьютера безвозвратно.</div>' +
+
+        '<div class="pp-filters">' +
+        '<div class="pp-col"><div class="pp-title">ГРС' +
+        '<button class="btn btn-xs btn-ghost pp-all" data-t="pd-grs">все</button>' +
+        '</div>' + grsList.map(function (g) {
+          return chk('pd-grs', g, g);
+        }).join('') + '</div>' +
+
+        '<div class="pp-col"><div class="pp-title">Год' +
+        '<button class="btn btn-xs btn-ghost pp-all" data-t="pd-year">все</button>' +
+        '</div>' + years.map(function (y) {
+          return chk('pd-year', y, String(y));
+        }).join('') + '</div>' +
+
+        '<div class="pp-col"><div class="pp-title">Месяц' +
+        '<button class="btn btn-xs btn-ghost pp-all" data-t="pd-month">все</button>' +
+        '</div>' + months.map(function (m) {
+          return chk('pd-month', m, Acts.MONTHS[m - 1]);
+        }).join('') + '</div>' +
+
+        '<div class="pp-col"><div class="pp-title">Система' +
+        '<button class="btn btn-xs btn-ghost pp-all" data-t="pd-sys">все</button>' +
+        '</div>' + sysList.map(function (sy) {
+          return chk('pd-sys', sy, sy);
+        }).join('') + '</div>' +
+        '</div>' +
+
+        '<div id="pdList" class="pp-list"></div>' +
+
+        '<div class="form-row" style="margin-top:14px">' +
+        '<div class="form-group grow"><label class="form-label">' +
+        'Пароль для удаления</label>' +
+        '<input type="password" class="input" id="pdPwd" ' +
+        'placeholder="Пароль снятия замечания"></div></div>';
+
+      App.openModal({
+        title: 'Удалить акты',
+        body: body,
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="pdCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="pdGo" ' +
+                'style="background:var(--red);border-color:var(--red)">' +
+                'Удалить</button>',
+        after: function () {
+          var listBox = document.getElementById('pdList');
+
+          function selected(cls) {
+            return Array.prototype.slice.call(
+              document.querySelectorAll('.' + cls + ':checked')
+            ).map(function (c) { return c.value; });
+          }
+
+          function matches() {
+            var g = selected('pd-grs');
+            var y = selected('pd-year').map(Number);
+            var m = selected('pd-month').map(Number);
+            var sy = selected('pd-sys');
+
+            if (!g.length || !y.length || !m.length || !sy.length) return [];
+
+            return acts.filter(function (x) {
+              return g.indexOf(x.grs) >= 0 &&
+                     y.indexOf(x.year) >= 0 &&
+                     m.indexOf(x.month) >= 0 &&
+                     sy.indexOf(x.system) >= 0;
+            });
+          }
+
+          function update() {
+            var rows = matches();
+            if (!rows.length) {
+              listBox.innerHTML = '<div class="empty">Ничего не выбрано</div>';
+              return;
+            }
+
+            var html = '<div class="pp-count" style="background:#FDECEA;' +
+              'color:#C0392B">Будет удалено: <strong>' + rows.length +
+              '</strong> файлов</div>' +
+              '<div class="table-wrap" style="max-height:200px;overflow-y:auto">' +
+              '<table class="data"><thead><tr><th class="num">№</th>' +
+              '<th>ГРС</th><th>Год</th><th>Месяц</th><th>Система</th><th>Файл</th>' +
+              '</tr></thead><tbody>';
+
+            rows.forEach(function (x, i) {
+              html += '<tr><td class="num">' + (i + 1) + '</td>' +
+                '<td>' + esc(x.grs) + '</td>' +
+                '<td>' + x.year + '</td>' +
+                '<td>' + esc(Acts.MONTHS[x.month - 1]) + '</td>' +
+                '<td>' + esc(x.system) + '</td>' +
+                '<td style="font-size:11px;color:var(--grey-600)">' +
+                esc(x.file) + '</td></tr>';
+            });
+
+            html += '</tbody></table></div>';
+            listBox.innerHTML = html;
+          }
+
+          Array.prototype.slice.call(
+            document.querySelectorAll('.pd-grs,.pd-year,.pd-month,.pd-sys')
+          ).forEach(function (c) { c.addEventListener('change', update); });
+
+          Array.prototype.slice.call(document.querySelectorAll('.pp-all')).forEach(function (b) {
+            b.addEventListener('click', function () {
+              var cls = b.getAttribute('data-t');
+              var boxes = Array.prototype.slice.call(document.querySelectorAll('.' + cls));
+              var allOn = boxes.every(function (c) { return c.checked; });
+              boxes.forEach(function (c) { c.checked = !allOn; });
+              update();
+            });
+          });
+
+          document.getElementById('pdCancel').addEventListener('click', App.closeModal);
+
+          document.getElementById('pdGo').addEventListener('click', function () {
+            var rows = matches();
+            if (!rows.length) return App.toast('Ничего не выбрано', 'error');
+
+            var pwd = document.getElementById('pdPwd').value;
+            var need = Store.getPasswords().RemoveNote || '1234';
+
+            if (pwd !== need) {
+              return App.toast('Неверный пароль', 'error');
+            }
+
+            var btn = document.getElementById('pdGo');
+            btn.disabled = true;
+            btn.textContent = 'Удаляю…';
+
+            App.deleteActs(rows).then(function (res) {
+              App.closeModal();
+              App.toast('Удалено: ' + res.deleted +
+                (res.errors ? ' · ошибок: ' + res.errors : ''), 'success');
+              App.openPrintActsPdf();
+            });
+          });
+
+          update();
+        }
+      });
+    },
+
+    /* удаление файлов через сервер */
+    deleteActs: function (rows) {
+      var deleted = 0;
+      var errors = 0;
+      var chain = Promise.resolve();
+
+      rows.forEach(function (x) {
+        chain = chain.then(function () {
+          var body = JSON.stringify({
+            year: x.year,
+            grs: x.grs,
+            month: x.month,
+            file: x.file
+          });
+
+          return new Promise(function (resolve) {
+            var req = new XMLHttpRequest();
+            req.open('POST', '/api/delete-act', true);
+            req.setRequestHeader('Content-Type', 'application/json');
+            req.onload = function () {
+              try {
+                var res = JSON.parse(req.responseText);
+                if (req.status === 200 && res.ok) deleted++;
+                else errors++;
+              } catch (e) { errors++; }
+              resolve();
+            };
+            req.onerror = function () { errors++; resolve(); };
+            req.send(body);
+          });
+        });
+      });
+
+      return chain.then(function () {
+        return { deleted: deleted, errors: errors };
+      });
+    },
+
+    /* ---------- открыть созданные акты (из папки) ---------- */
+    openCreatedActs: function (rows) {
+      var btn = document.getElementById('ppGo');
+      if (btn) { btn.disabled = true; btn.textContent = 'Открываю…'; }
+
+      var docs = [];
+      var errors = [];
+      var done = 0;
+
+      var chain = Promise.resolve();
+
+      rows.forEach(function (x) {
+        chain = chain.then(function () {
+          // путь: Акты проверки по ГРС / Год / ГРС / Месяц / файл
+          var url = 'created/' +
+                    encodeURIComponent('Акты проверки по ГРС') + '/' +
+                    encodeURIComponent(String(x.year)) + '/' +
+                    encodeURIComponent(x.grs) + '/' +
+                    encodeURIComponent(Acts.MONTHS[x.month - 1]) + '/' +
+                    encodeURIComponent(x.file);
+
+          return fetch(url, { cache: 'no-cache' }).then(function (r) {
+            if (!r.ok) throw new Error('файл не найден: ' + x.file);
+            return r.blob();
+          }).then(function (blob) {
+            var isPdf = /\.pdf$/i.test(x.file);
+            docs.push({
+              grs: x.grs,
+              system: x.system,
+              blob: blob,
+              name: x.file,
+              type: isPdf ? 'pdf' : 'docx'
+            });
+            done++;
+            if (btn) btn.textContent = 'Открываю… ' + done + '/' + rows.length;
+          }).catch(function (e) {
+            errors.push(x.grs + ' / ' + x.system + ': ' + e.message);
+          });
+        });
+      });
+
+      chain.then(function () {
+        if (btn) { btn.disabled = false; btn.textContent = 'Открыть и печатать'; }
+        App.closeModal();
+
+        if (!docs.length) {
+          return App.toast(
+            'Файлы не найдены в папке «Создано из сайта». ' +
+            'Создайте акты кнопкой «Заполнить АКТ». ' +
+            (errors.length ? errors[0] : ''), 'error');
+        }
+
+        App.showPdfPreview(docs);
+      });
+    },
+
+    /* ---------- формирование и печать ---------- */
+    generateAndPrint: function (pairs, period, objects, people) {
+      var btn = document.getElementById('ppGo');
+      if (btn) { btn.disabled = true; btn.textContent = 'Формирую…'; }
+
+      var docs = [];          // [{grs, system, blob, name}]
+      var errors = [];
+      var total = pairs.length;
+      var done = 0;
+
+      var chain = Promise.resolve();
+
+      pairs.forEach(function (pair) {
+        chain = chain.then(function () {
+          var tpl = ActFill.templateFor(pair.grs, pair.system);
+          if (!tpl) {
+            errors.push(pair.grs + ' / ' + pair.system + ': нет акта');
+            return;
+          }
+
+          var info = objects[pair.grs] || {};
+          var data = {
+            grs: pair.grs,
+            object: info.object || ('ТО ГРС ' + pair.grs),
+            inv: info.inv || '—',
+            month: period.month,
+            year: period.year,
+            day: period.day,
+            resp: people.resp,
+            worker: people.worker,
+            operator: people.operator,
+            respFio: people.respFio,
+            workerFio: people.workerFio,
+            operatorFio: people.operatorFio,
+            timeEnd: '—',
+            remarks: 'Нет замечаний'
+          };
+
+          return ActFill.fill(tpl, data).then(function (blob) {
+            var baseName = ActFill.fileName({
+              systemShort: pair.system.replace('/', '-'),
+              grs: pair.grs,
+              year: period.year,
+              month: period.month
+            }).replace(/\.docx$/, '');
+
+            // DOCX → PDF
+            return ActPDF.buildFromDocs(
+              [{ blob: blob, name: baseName + '.docx' }],
+              { scale: 2 }
+            ).then(function (pdf) {
+              docs.push({
+                grs: pair.grs,
+                system: pair.system,
+                blob: pdf,
+                name: baseName + '.pdf'
+              });
+              done++;
+              if (btn) btn.textContent = 'Формирую… ' + done + '/' + total;
+            });
+          }).catch(function (e) {
+            errors.push(pair.grs + ' / ' + pair.system + ': ' + e.message);
+          });
+        });
+      });
+
+      chain.then(function () {
+        if (btn) { btn.disabled = false; btn.textContent = 'Сформировать и печатать'; }
+        App.closeModal();
+
+        if (!docs.length) {
+          return App.toast('Не удалось создать акты: ' + errors.join('; '), 'error');
+        }
+
+        if (errors.length) {
+          App.toast('Создано ' + docs.length + ', ошибок ' + errors.length, 'error');
+        }
+
+        App.showPdfPreview(docs);
+      });
+    },
+
+    /* ---------- отрисовать PDF-файл в контейнер ---------- */
+    renderPdfBlob: function (blob, container) {
+      if (typeof pdfjsLib === 'undefined') {
+        return Promise.reject(new Error('PDF.js не загружен'));
+      }
+
+      return blob.arrayBuffer().then(function (buf) {
+        return pdfjsLib.getDocument({ data: buf }).promise;
+      }).then(function (pdf) {
+        container.innerHTML = '';
+
+        var chain = Promise.resolve();
+
+        for (var p = 1; p <= pdf.numPages; p++) {
+          (function (pageNum) {
+            chain = chain.then(function () {
+              return pdf.getPage(pageNum).then(function (page) {
+                var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+                var base = page.getViewport({ scale: 1 });
+
+                // вписываем по ширине A4 (794 px)
+                var scale = 794 / base.width;
+                var vp = page.getViewport({ scale: scale });
+
+                var canvas = document.createElement('canvas');
+                canvas.width = Math.floor(vp.width * dpr);
+                canvas.height = Math.floor(vp.height * dpr);
+                canvas.style.width = Math.floor(vp.width) + 'px';
+                canvas.style.height = Math.floor(vp.height) + 'px';
+                canvas.className = 'pdf-page-canvas';
+
+                var ctx = canvas.getContext('2d', { alpha: false });
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                container.appendChild(canvas);
+
+                return page.render({
+                  canvasContext: ctx,
+                  viewport: page.getViewport({ scale: scale * dpr }),
+                  intent: 'display'
+                }).promise;
+              });
+            });
+          })(p);
+        }
+
+        return chain.then(function () { return container; });
+      });
+    },
+
+    /* ---------- рендер актов в PDF ---------- */
+    printActsToPdf: function (rows) {
+      var btn = document.getElementById('ppGo');
+      if (btn) { btn.disabled = true; btn.textContent = 'Готовлю…'; }
+
+      var parts = [];
+      var chain = Promise.resolve();
+
+      rows.forEach(function (x) {
+        chain = chain.then(function () {
+          var tpl = ActFill.templateFor(x.grs, x.system);
+          if (!tpl) return;
+
+          return ActFill.fill(tpl, x.data).then(function (blob) {
+            return blob.arrayBuffer();
+          }).then(function (buf) {
+            return mammoth.convertToHtml({ arrayBuffer: buf });
+          }).then(function (res) {
+            parts.push(
+              '<div class="pdf-act">' + res.value + '</div>'
+            );
+          }).catch(function (e) {
+            parts.push('<div class="pdf-act"><p style="color:red">' +
+              esc(x.file) + ': ' + esc(e.message) + '</p></div>');
+          });
+        });
+      });
+
+      chain.then(function () {
+        if (btn) { btn.disabled = false; btn.textContent = 'Печать в PDF'; }
+        App.closeModal();
+        App.showPdfPreview(parts);
+      });
+    },
+
+    /* ---------- предпросмотр и печать ---------- */
+    showPdfPreview: function (docs) {
+      var isApp = (typeof ActPDF !== 'undefined') && ActPDF.isApp();
+      var canShare = (typeof ActPDF !== 'undefined') &&
+                     (isApp || ActPDF.canSharePdf());
+
+      if (typeof DocxRender !== 'undefined') DocxRender.injectStyles();
+
+      var footer =
+        '<button class="btn btn-ghost" id="ppBack">Назад</button>' +
+        '<button class="btn btn-ghost" id="ppPrint">Печать</button>' +
+        '<button class="btn btn-ghost" id="ppPdf">Скачать PDF</button>' +
+        '<button class="btn ' + (canShare ? 'btn-primary' : 'btn-ghost') +
+        '" id="ppMail">Отправить на почту</button>';
+
+      App.openModal({
+        title: 'Акты — предпросмотр',
+        body: '<div class="pdf-preview" id="ppPreview">' +
+              '<div class="dv-center"><div class="dv-spinner"></div>' +
+              '<div class="dv-hint">Готовлю документы…</div></div></div>' +
+              '<div id="ppStatus" class="pp-status"></div>',
+        wide: true,
+        footer: footer,
+        after: function () {
+          var preview = document.getElementById('ppPreview');
+          var statusBox = document.getElementById('ppStatus');
+
+          function status(text, tone) {
+            if (!statusBox) return;
+            statusBox.innerHTML = text
+              ? '<span class="tag ' + (tone === 'ok' ? 'tag-green' :
+                  tone === 'err' ? 'tag-red' : 'tag-grey') + '">' +
+                esc(text) + '</span>'
+              : '';
+          }
+
+          function fileName() {
+            var d = docs[0] || {};
+            var n = docs.length === 1
+              ? d.name.replace(/\.docx$/, '')
+              : 'Акты проверки (' + docs.length + ')';
+            return ActPDF.fileName(n, '');
+          }
+
+          /* --- рендерим каждый акт --- */
+          preview.innerHTML = '';
+          var chain = Promise.resolve();
+
+          docs.forEach(function (d, i) {
+            chain = chain.then(function () {
+              var wrap = document.createElement('div');
+              wrap.className = 'pdf-doc';
+              wrap.innerHTML = '<div class="pdf-doc-head">' +
+                esc(d.grs) + ' · ' + esc(d.system) +
+                (d.type === 'pdf' ? ' · PDF' : '') + '</div>' +
+                '<div class="pdf-doc-body"></div>';
+              preview.appendChild(wrap);
+
+              var body = wrap.querySelector('.pdf-doc-body');
+
+              // PDF — через PDF.js (точь в точь как файл)
+              if (d.type === 'pdf') {
+                return App.renderPdfBlob(d.blob, body).catch(function (e) {
+                  body.innerHTML = '<div class="tag tag-red">' +
+                    esc(d.name) + ': ' + esc(e.message) + '</div>';
+                }).then(function () {
+                  if (i === 0) status('');
+                });
+              }
+
+              // DOCX — через docx-preview
+              return DocxRender.render(d.blob, body).catch(function (e) {
+                body.innerHTML = '<div class="tag tag-red">' +
+                  esc(d.name) + ': ' + esc(e.message) + '</div>';
+              }).then(function () {
+                if (i === 0) status('');
+              });
+            });
+          });
+
+          chain.then(function () {
+            status('Документов: ' + docs.length + ' — как в оригинале', 'ok');
+          });
+
+          /* --- PDF из точного рендера --- */
+          function buildPdf() {
+            status('Формирую PDF…', 'grey');
+            var b1 = document.getElementById('ppPdf');
+            var b2 = document.getElementById('ppMail');
+            if (b1) b1.disabled = true;
+            if (b2) b2.disabled = true;
+
+            return ActPDF.buildFromDocs(docs, { scale: 2 })
+              .then(function (blob) {
+                status('PDF готов: ' + Math.round(blob.size / 1024) + ' КБ', 'ok');
+                if (b1) b1.disabled = false;
+                if (b2) b2.disabled = false;
+                return blob;
+              })
+              .catch(function (e) {
+                status('Ошибка PDF: ' + e.message, 'err');
+                if (b1) b1.disabled = false;
+                if (b2) b2.disabled = false;
+                throw e;
+              });
+          }
+
+          document.getElementById('ppBack').addEventListener('click', function () {
+            App.closeModal();
+            App.openPrintActsPdf();
+          });
+
+          /* --- печать --- */
+          document.getElementById('ppPrint').addEventListener('click', function () {
+            var area = document.getElementById('ppPreview');
+            if (!area) return;
+
+            var w = window.open('', '_blank');
+            if (!w) return App.toast('Разрешите всплывающие окна', 'error');
+
+            var styles = '';
+            Array.prototype.slice.call(document.styleSheets).forEach(function (ss) {
+              try {
+                Array.prototype.slice.call(ss.cssRules).forEach(function (r) {
+                  styles += r.cssText;
+                });
+              } catch (e) {}
+            });
+
+            w.document.write(
+              '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+              '<title>Акты проверки</title><style>' + styles +
+              '@page{size:A4;margin:0}' +
+              'body{background:#fff;padding:0;margin:0}' +
+              '.docx-wrapper{background:#fff!important;padding:0!important}' +
+              '.docx-wrapper>section.docx{box-shadow:none!important;' +
+              'margin:0!important;page-break-after:always}' +
+              '.pdf-doc-head{display:none}' +
+              '</style></head><body>' + area.innerHTML + '</body></html>'
+            );
+            w.document.close();
+            w.focus();
+            setTimeout(function () { w.print(); }, 800);
+          });
+
+          /* --- скачать PDF --- */
+          document.getElementById('ppPdf').addEventListener('click', function () {
+            buildPdf().then(function (blob) {
+              ActPDF.save(blob, fileName());
+              status('PDF сохранён в «Загрузки»', 'ok');
+            }).catch(function () {});
+          });
+
+          /* --- отправить на почту --- */
+          document.getElementById('ppMail').addEventListener('click', function () {
+            buildPdf().then(function (blob) {
+              var name = fileName();
+              return ActPDF.sendEmail(blob, name, {
+                subject: 'Акты проверки — ' + docs.length + ' шт.',
+                body: 'Здравствуйте!\n\nВо вложении акты проверки.\n\n' +
+                      'Сформировано: ' + new Date().toLocaleString('ru-RU')
+              }).then(function (res) {
+                if (res.how === 'share') {
+                  status('Файл передан в приложения — выберите почту', 'ok');
+                } else if (res.how === 'cancel') {
+                  status('Отправка отменена', 'grey');
+                } else if (res.mailto) {
+                  status('PDF сохранён, открываю почту…', 'ok');
+                  window.location.href = res.mailto;
+                } else {
+                  status('PDF сохранён в «Загрузки»', 'ok');
+                }
+              });
+            }).catch(function (e) {
+              status('Ошибка: ' + e.message, 'err');
+            });
+          });
+        }
+      });
+    },
+
+    /* ============================================================
+       ФОРМУЛЯР (из данных)
+       ============================================================ */
+    openFormulary: function (grs, system) {
+      var records = [];
+
+      Api.to.list().then(function (rows) {
+        records = rows || [];
+        render();
+      }).catch(function () {
+        render();
+      });
+
+      function render() {
+        var recs = Formulary.toRecords(grs, system, records);
+        var devices = Formulary.devicesOf(grs, system);
+
+        var body = Formulary.html(grs, system, {
+          devices: devices,
+          records: recs
+        });
+
+        App.openModal({
+          title: 'Формуляр ' + system + ' — ' + grs,
+          body: '<div class="formulary-wrap">' + body + '</div>',
+          wide: true,
+          footer: '<button class="btn btn-ghost" id="fmClose">Закрыть</button>' +
+                  '<button class="btn btn-ghost" id="fmDocx">Скачать DOCX</button>' +
+                  '<button class="btn btn-primary" id="fmPrint">Печать</button>',
+          after: function () {
+            document.getElementById('fmClose').addEventListener('click', App.closeModal);
+
+            document.getElementById('fmPrint').addEventListener('click', function () {
+              window.print();
+            });
+
+            document.getElementById('fmDocx').addEventListener('click', function () {
+              App.downloadFormulary(grs, system, devices, recs);
+            });
+          }
+        });
+      }
+    },
+
+    /* ---------- DOCX формуляра ---------- */
+    downloadFormulary: function (grs, system, devices, records) {
+      if (typeof docx === 'undefined') {
+        return App.toast('Библиотека для Word не загружена', 'error');
+      }
+
+      var D = docx;
+      var isStm = system === 'СТМ-10';
+      var serials = devices.map(function (d) { return d.serial; }).filter(Boolean);
+
+      var children = [];
+
+      function para(text, opts) {
+        opts = opts || {};
+        return new D.Paragraph({
+          alignment: opts.center ? D.AlignmentType.CENTER : undefined,
+          spacing: { after: opts.after || 120 },
+          children: [new D.TextRun({
+            text: String(text || ''),
+            size: opts.size || 22,
+            bold: !!opts.bold,
+            color: opts.color || undefined
+          })]
+        });
+      }
+
+      children.push(para('Березанское ЛПУМГ · ООО «Газпром трансгаз Краснодар»',
+        { center: true, size: 18, color: '555555' }));
+      children.push(para(isStm ? 'ФОРМУЛЯР' : 'ЖУРНАЛ',
+        { center: true, size: 32, bold: true, color: '004C97' }));
+      children.push(para(isStm
+        ? 'Системы сигнализации загазованности на базе СТМ-10'
+        : 'учёта и проверки газоанализаторов (газоиндикаторов)',
+        { center: true, size: 22 }));
+      children.push(para('ГРС ' + grs, { center: true, size: 26, bold: true }));
+      children.push(para(String(new Date().getFullYear()) + ' г.',
+        { center: true, size: 22, after: 300 }));
+
+      // состав
+      children.push(para('Состав системы', { bold: true, size: 24, after: 120 }));
+
+      var rows = [new D.TableRow({
+        tableHeader: true,
+        children: [
+          new D.TableCell({ children: [p('№', true)] }),
+          new D.TableCell({ children: [p('Наименование', true)] }),
+          new D.TableCell({ children: [p('Тип', true)] }),
+          new D.TableCell({ children: [p('Зав. №', true)] }),
+          new D.TableCell({ children: [p('Госреестр', true)] })
+        ]
+      })];
+
+      if (devices.length) {
+        devices.forEach(function (d, i) {
+          rows.push(new D.TableRow({
+            children: [
+              new D.TableCell({ children: [p(String(i + 1))] }),
+              new D.TableCell({ children: [p(d.name || '')] }),
+              new D.TableCell({ children: [p(d.type || '')] }),
+              new D.TableCell({ children: [p(d.serial || '')] }),
+              new D.TableCell({ children: [p(d.gosreestr || '')] })
+            ]
+          }));
+        });
+      } else {
+        rows.push(new D.TableRow({
+          children: [new D.TableCell({
+            columnSpan: 5,
+            children: [p('приборы не найдены в реестре')]
+          })]
+        }));
+      }
+
+      children.push(new D.Table({
+        width: { size: 100, type: D.WidthType.PERCENTAGE },
+        rows: rows
+      }));
+
+      children.push(para('Заводские номера: ' +
+        (serials.length ? serials.join(', ') : '—'),
+        { size: 22, after: 300 }));
+
+      // ТО
+      children.push(para(isStm ? 'Таблица 7.1. Учёт технического обслуживания'
+                               : 'Учёт проверок',
+        { bold: true, size: 24, after: 120 }));
+
+      var toRows = [new D.TableRow({
+        tableHeader: true,
+        children: [
+          new D.TableCell({ children: [p('№', true)] }),
+          new D.TableCell({ children: [p('Дата', true)] }),
+          new D.TableCell({ children: [p('Вид ТО', true)] }),
+          new D.TableCell({ children: [p('Результат', true)] }),
+          new D.TableCell({ children: [p('Кто провёл', true)] })
+        ]
+      })];
+
+      if (records.length) {
+        records.forEach(function (r, i) {
+          var kind = '';
+          var m = /согласно\s+(ТО\d)/i.exec(String(r.note || ''));
+          if (m) kind = m[1];
+          else if (typeof ToPhrase !== 'undefined' && ToPhrase.toKindByKey) {
+            var mo = 1;
+            var mm = /^(\d{4})-(\d{2})/.exec(String(r.date));
+            if (mm) mo = parseInt(mm[2], 10);
+            var pprKey = (typeof Acts !== 'undefined' && Acts.SYSTEM_IN_PPR[system])
+              ? Acts.SYSTEM_IN_PPR[system] : system;
+            var k = ToPhrase.toKindByKey(grs, pprKey, mo);
+            if (k) kind = k;
+          }
+
+          toRows.push(new D.TableRow({
+            children: [
+              new D.TableCell({ children: [p(String(i + 1))] }),
+              new D.TableCell({ children: [p(Formulary.fmtDate(r.date))] }),
+              new D.TableCell({ children: [p(kind && ToPhrase.TO_LABEL[kind]
+                ? ToPhrase.TO_LABEL[kind] : (kind || '—'))] }),
+              new D.TableCell({ children: [p('замечаний нет, система в работе')] }),
+              new D.TableCell({ children: [p(r.who || '')] })
+            ]
+          }));
+        });
+      } else {
+        toRows.push(new D.TableRow({
+          children: [new D.TableCell({
+            columnSpan: 5,
+            children: [p('записей о ТО нет')]
+          })]
+        }));
+      }
+
+      children.push(new D.Table({
+        width: { size: 100, type: D.WidthType.PERCENTAGE },
+        rows: toRows
+      }));
+
+      // 8.1 для СТМ
+      if (isStm) {
+        children.push(para('Таблица 8.1. Периодический контроль',
+          { bold: true, size: 24, after: 120 }));
+
+        var lastWho = records.length ? (records[records.length - 1].who || '') : '';
+
+        var mRows = [new D.TableRow({
+          tableHeader: true,
+          children: [
+            new D.TableCell({ children: [p('Проверяемая характеристика', true)] }),
+            new D.TableCell({ children: [p('Номинал', true)] }),
+            new D.TableCell({ children: [p('Отклонение', true)] }),
+            new D.TableCell({ children: [p('Факт', true)] }),
+            new D.TableCell({ children: [p('Замерил', true)] })
+          ]
+        })];
+
+        [
+          ['Пределы допускаемого значения основной абсолютной погрешности, % НКПР', '±5', '5%'],
+          ['Время срабатывания сигнализации, с, не более', '15', 'менее 15 сек']
+        ].forEach(function (m) {
+          mRows.push(new D.TableRow({
+            children: [
+              new D.TableCell({ children: [p(m[0])] }),
+              new D.TableCell({ children: [p(m[1])] }),
+              new D.TableCell({ children: [p('—')] }),
+              new D.TableCell({ children: [p(m[2])] }),
+              new D.TableCell({ children: [p(lastWho)] })
+            ]
+          }));
+        });
+
+        children.push(new D.Table({
+          width: { size: 100, type: D.WidthType.PERCENTAGE },
+          rows: mRows
+        }));
+      }
+
+      children.push(para('Сформирован: ' + new Date().toLocaleString('ru-RU'),
+        { size: 18, color: '777777', after: 0 }));
+
+      var doc = new D.Document({
+        sections: [{
+          properties: { page: { margin: { top: 1000, right: 900, bottom: 900, left: 1200 } } },
+          children: children
+        }]
+      });
+
+      var fname = (system + ' ' + grs + ' ' + serials.join(', '))
+        .replace(/[<>:"/\\|?*]/g, '') + '.docx';
+
+      docx.Packer.toBlob(doc).then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+        App.toast('Формуляр сохранён', 'success');
+      });
+
+      function p(text, bold) {
+        return new D.Paragraph({
+          children: [new D.TextRun({ text: String(text || ''), size: 18, bold: !!bold })]
+        });
+      }
+    },
+
+    /* ============================================================
+       КОММЕНТАРИИ (МЕСТО УСТАНОВКИ) ИЗ БАЗЫ
+       ============================================================ */
+    siComments: null,
+    siCommentsPromise: null,
+
+    loadSiComments: function () {
+      if (App.siComments) return Promise.resolve(App.siComments);
+      if (App.siCommentsPromise) return App.siCommentsPromise;
+
+      App.siCommentsPromise = fetch('si_comments.json', { cache: 'no-cache' })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .then(function (data) {
+          App.siComments = data || {};
+          return App.siComments;
+        })
+        .catch(function () {
+          App.siComments = {};
+          return App.siComments;
+        });
+
+      return App.siCommentsPromise;
+    },
+
+    /* место установки прибора по заводскому номеру */
+    siCommentOf: function (serial, name) {
+      var d = App.siComments;
+      if (!d) return null;
+
+      var s = String(serial || '').trim();
+      if (s && d[s]) return d[s];
+
+      // по имени, если серийника нет
+      if (name) {
+        var key = name + '|';
+        for (var k in d) {
+          if (k.indexOf(name) === 0) return d[k];
+        }
+      }
+      return null;
+    },
+
+    /* ============================================================
+       АВТОЗАПИСЬ В ЖУРНАЛЫ И ФОРМУЛЯРЫ
+       ============================================================ */
+
+    /* какие журналы ведём для системы */
+    journalsFor: function (system) {
+      var s = String(system || '').toLowerCase();
+      var out = [];
+
+      // формуляры газоаналитики
+      if (s.indexOf('стм') >= 0 || s.indexOf('стг') >= 0 ||
+          s.indexOf('огс') >= 0 || s.indexOf('соу') >= 0 ||
+          s.indexOf('сгг') >= 0 || s.indexOf('сгоэс') >= 0) {
+        out.push({ kind: 'formulary', title: 'формуляр' });
+      }
+
+      // пожарная сигнализация — ОПС + ППЗ
+      if (s.indexOf('пожар') >= 0 || s.indexOf('сигнал') >= 0 ||
+          s.indexOf('опс') >= 0) {
+        out.push({ kind: 'ops', title: 'Журнал ОПС' });
+        out.push({ kind: 'ppz', title: 'Журнал эксплуатации систем ППЗ' });
+      }
+
+      // ИТСО
+      if (s.indexOf('итсо') >= 0 || s.indexOf('охран') >= 0) {
+        out.push({ kind: 'itso', title: 'Журнал ИТСО' });
+      }
+
+      return out;
+    },
+
+    /* записывает ТО в журналы; возвращает число записей */
+    writeToJournals: function (grs, systems, date, who, oper) {
+      var total = 0;
+
+      systems.forEach(function (system) {
+        var kinds = App.journalsFor(system);
+        if (!kinds.length) return;
+
+        kinds.forEach(function (k) {
+          if (k.kind === 'formulary') {
+            // формуляр читает записи автоматически — ничего писать не нужно
+            total++;
+            return;
+          }
+
+          // для журналов ОПС/ИТСО/ППЗ — запись в localStorage
+          try {
+            var key = 'grs_journal_' + k.kind;
+            var raw = localStorage.getItem(key);
+            var list = raw ? JSON.parse(raw) : [];
+
+            var rec = {
+              id: 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+              grs: grs,
+              system: system,
+              date: date,
+              who: who,
+              operator: oper,
+              kind: k.kind,
+              title: k.title,
+              works: App.defaultWorks(system),
+              conclusion: 'Система работоспособна',
+              created: new Date().toISOString()
+            };
+
+            // ППЗ — две таблицы: АСПС и СОУЭ
+            if (k.kind === 'ppz') {
+              var ppzWho = App.ppzPerson();
+              rec.ppzWho = ppzWho;
+              rec.rows = [
+                {
+                  install: 'Система АСПС',
+                  works: 'Работы выполнены согласно регламента',
+                  result: 'Замечаний нет',
+                  who: ppzWho
+                },
+                {
+                  install: 'Система СОУЭ',
+                  works: 'Работы выполнены согласно регламента',
+                  result: 'Замечаний нет',
+                  who: ppzWho
+                }
+              ];
+            }
+
+            list.unshift(rec);
+            localStorage.setItem(key, JSON.stringify(list));
+            total++;
+          } catch (e) {}
+        });
+      });
+
+      return total;
+    },
+
+    /* сохранить доп.данные ТО локально */
+    saveToExtra: function (grs, systems, date) {
+      var map = {};
+      try {
+        var raw = localStorage.getItem('grs_to_extra');
+        map = raw ? JSON.parse(raw) : {};
+      } catch (e) { map = {}; }
+
+      var month = 1;
+      var m = /^(\\d{4})-(\\d{2})/.exec(String(date));
+      if (m) month = parseInt(m[2], 10);
+
+      systems.forEach(function (system) {
+        var key = [grs, system, date].join('|');
+        var kind = '';
+        if (typeof ToPhrase !== 'undefined' && ToPhrase.toKindFor) {
+          var ks = ToPhrase.toKindFor(grs, system, month);
+          if (ks && ks.length) kind = ks.join(', ');
+        }
+        map[key] = {
+          toKind: kind,
+          works: App.defaultWorks(system),
+          conclusion: 'Система работоспособна'
+        };
+      });
+
+      try {
+        localStorage.setItem('grs_to_extra', JSON.stringify(map));
+      } catch (e) {}
+    },
+
+    /* содержание работ по системе */
+    defaultWorks: function (system) {
+      var s = String(system || '').toLowerCase();
+      if (s.indexOf('стм') >= 0 || s.indexOf('стг') >= 0 ||
+          s.indexOf('огс') >= 0 || s.indexOf('соу') >= 0 ||
+          s.indexOf('сгг') >= 0 || s.indexOf('сгоэс') >= 0) {
+        return 'Внешний осмотр, проверка работоспособности, ' +
+               'контроль срабатывания сигнализации';
+      }
+      if (s.indexOf('пожар') >= 0 || s.indexOf('итсо') >= 0) {
+        return 'Проверка работоспособности шлейфов, ' +
+               'контроль срабатывания извещателей';
+      }
+      return 'Проверка работоспособности системы автоматизации';
+    },
+
+    /* кто проводит ТО ППЗ (Мухин / Манюшко) */
+    _ppzWho: '',
+
+    ppzPerson: function () {
+      // выбранный в форме ТО
+      if (App._ppzWho) return App._ppzWho;
+      if (typeof ActPeople === 'undefined') return '';
+      var m = ActPeople.main('ppz');
+      if (!m) return '';
+      return [m.pos, m.fio].filter(Boolean).join(' ');
+    },
+
+    /* записи журнала ОПС/ИТСО */
+    getJournalRecords: function (kind) {
+      try {
+        var raw = localStorage.getItem('grs_journal_' + kind);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    },
+
+    /* ---------- реестр созданных актов ---------- */
+    actsRegistryKey: 'grs_created_acts',
+
+    getCreatedActs: function () {
+      try {
+        var raw = localStorage.getItem(App.actsRegistryKey);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    },
+
+    addCreatedAct: function (rec) {
+      var list = App.getCreatedActs();
+      // заменяем запись с тем же ГРС+система+месяц+год
+      list = list.filter(function (x) {
+        return !(x.grs === rec.grs && x.system === rec.system &&
+                 x.month === rec.month && x.year === rec.year);
+      });
+      list.push(rec);
+      try {
+        localStorage.setItem(App.actsRegistryKey, JSON.stringify(list));
+      } catch (e) {}
+      return list;
+    },
+
+    removeCreatedAct: function (key) {
+      var list = App.getCreatedActs().filter(function (x) {
+        return App.actKey(x) !== key;
+      });
+      try {
+        localStorage.setItem(App.actsRegistryKey, JSON.stringify(list));
+      } catch (e) {}
+      return list;
+    },
+
+    actKey: function (r) {
+      return [r.grs, r.system, r.month, r.year].join('|');
+    },
+
+    /* ============================================================
+       АКТЫ ПРОВЕРКИ
+       ============================================================ */
+    openActsManager: function (grs, acts, flash) {
+      // индекс шаблонов нужен, чтобы показать только существующие системы
+      if (typeof ActFill !== 'undefined' && ActFill.loadIndex) {
+        ActFill.loadIndex().then(function () {
+          App.buildActsManager(grs, acts, flash);
+        });
+        return;
+      }
+      App.buildActsManager(grs, acts, flash);
+    },
+
+    buildActsManager: function (grs, acts, flash) {
+      var systems = Acts.SYSTEMS;
+      var now = new Date();
+      var year = now.getFullYear();
+      var month = now.getMonth() + 1;
+
+      // только системы, для которых есть акт у этой ГРС
+      var avail = (typeof ActFill !== 'undefined')
+        ? ActFill.systemsFor(grs) : null;
+
+      var rows = systems.filter(function (s) {
+        if (!avail) return true;
+        return avail.indexOf(s.short) >= 0;
+      }).map(function (s, i) {
+        // ищем существующий файл акта этой системы
+        var found = (acts || []).filter(function (a) {
+          return String(a.system).indexOf(s.short.split('/')[0]) >= 0 ||
+                 String(a.system) === s.folder;
+        })[0];
+
+        var viewBtn = found
+          ? '<button class="btn btn-xs btn-ghost act-view" ' +
+            'data-url="docs/acts/' + esc(found.system) + '/' +
+            esc(found.file) + '" data-title="' + esc(found.file) + '">Просмотр</button>'
+          : '<span style="font-size:10.5px;color:var(--grey-400)">нет файла</span>';
+
+        return '<tr>' +
+          '<td class="chk"><input type="checkbox" class="act-chk" ' +
+          'data-id="' + esc(s.id) + '"></td>' +
+          '<td class="num">' + (i + 1) + '</td>' +
+          '<td>' + esc(s.title) + '</td>' +
+          '<td>' + viewBtn + '</td>' +
+          '</tr>';
+      }).join('');
+
+      var monthOpts = Acts.MONTHS.map(function (m, i) {
+        return '<option value="' + (i + 1) + '"' +
+          (i + 1 === month ? ' selected' : '') + '>' + m + '</option>';
+      }).join('');
+
+      var body =
+        (flash
+          ? '<div class="tag tag-green" style="margin-bottom:12px;display:inline-block">' +
+            esc(flash) + '</div>'
+          : '') +
+        '<div class="fgis-intro">' +
+        'Акты проверки по ГРС <strong>' + esc(grs) + '</strong>.<br>' +
+        'Отметьте системы галочками, затем выберите действие.' +
+        '</div>' +
+
+        '<div class="fg-toolbar">' +
+        '<label class="fg-check">Месяц</label>' +
+        '<select class="select" id="actMonth" style="max-width:150px">' +
+        monthOpts + '</select>' +
+        '<label class="fg-check">Год</label>' +
+        '<input type="number" class="input" id="actYear" value="' + year +
+        '" style="max-width:100px">' +
+        '<span id="actCount" class="fg-count"></span>' +
+        '</div>' +
+
+        '<div class="table-wrap" style="max-height:340px;overflow-y:auto">' +
+        '<table class="data"><thead><tr>' +
+        '<th class="chk"><input type="checkbox" id="actAll"></th>' +
+        '<th class="num">№</th><th>Система автоматизации</th><th>Акт</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+
+        '<div id="actResult" style="margin-top:12px"></div>';
+
+      App.openModal({
+        title: 'Акты проверки — ' + grs,
+        body: body,
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="actClose">Закрыть</button>' +
+                '<button class="btn btn-ghost" id="actPdf">Печать в PDF</button>' +
+                '<button class="btn btn-ghost" id="actPrint">Напечатать акты</button>' +
+                '<button class="btn btn-primary" id="actFill">Заполнить АКТ</button>',
+        after: function () {
+          var box = document.getElementById('actResult');
+          var countEl = document.getElementById('actCount');
+
+          document.getElementById('actClose').addEventListener('click', App.closeModal);
+
+          var pdfBtn2 = document.getElementById('actPdf');
+          if (pdfBtn2) {
+            pdfBtn2.addEventListener('click', function () {
+              App.openPrintActsPdf();
+            });
+          }
+
+          function selected() {
+            return Array.prototype.slice.call(
+              document.querySelectorAll('.act-chk:checked')
+            ).map(function (c) {
+              var id = c.getAttribute('data-id');
+              return Acts.SYSTEMS.filter(function (s) { return s.id === id; })[0];
+            }).filter(Boolean);
+          }
+
+          function updateCount() {
+            var n = selected().length;
+            if (countEl) countEl.textContent = n ? 'выбрано: ' + n : 'ничего не выбрано';
+          }
+
+          // чекбоксы
+          Array.prototype.slice.call(document.querySelectorAll('.act-chk')).forEach(function (c) {
+            c.addEventListener('change', updateCount);
+          });
+
+          var all = document.getElementById('actAll');
+          if (all) {
+            all.addEventListener('change', function () {
+              Array.prototype.slice.call(document.querySelectorAll('.act-chk'))
+                .forEach(function (c) { c.checked = all.checked; });
+              updateCount();
+            });
+          }
+
+          updateCount();
+
+          // просмотр
+          Array.prototype.slice.call(document.querySelectorAll('.act-view')).forEach(function (b) {
+            b.addEventListener('click', function () {
+              DocView.open(b.getAttribute('data-url'), b.getAttribute('data-title'));
+            });
+          });
+
+          // заполнить АКТ
+          document.getElementById('actFill').addEventListener('click', function () {
+            var sel = selected();
+            if (!sel.length) return App.toast('Отметьте системы', 'error');
+
+            var m = parseInt(document.getElementById('actMonth').value, 10);
+            var y = parseInt(document.getElementById('actYear').value, 10);
+
+            if (!y || y < 2020 || y > 2100) {
+              return App.toast('Укажите год', 'error');
+            }
+
+            // спрашиваем кто проводил
+            App.openActFillForm(grs, sel, m, y, function (formData) {
+              App.createActs(grs, sel, formData, acts);
+            });
+          });
+
+          // напечатать акты
+          document.getElementById('actPrint').addEventListener('click', function () {
+            var sel = selected();
+            if (!sel.length) return App.toast('Отметьте системы', 'error');
+
+            var m = parseInt(document.getElementById('actMonth').value, 10);
+            var y = parseInt(document.getElementById('actYear').value, 10);
+
+            App.printActs(grs, sel, m, y);
+          });
+        }
+      });
+    },
+
+    /* ---------- создание актов (фоном) ---------- */
+    createActs: function (grs, systems, data, acts) {
+      var saved = 0;
+      var errors = [];
+      var names = [];
+
+      App.openModal({
+        title: 'Создание актов…',
+        body: '<div class="dv-center"><div class="dv-spinner"></div>' +
+              '<div class="dv-hint">Формирую документы…</div></div>',
+        footer: '',
+        after: function () {}
+      });
+
+      var chain = Promise.resolve();
+
+      systems.forEach(function (sys) {
+        chain = chain.then(function () {
+          var devices = Acts.devicesFor(grs, sys.short);
+          var toKind = '';
+
+          if (typeof ToPhrase !== 'undefined' && ToPhrase.toKindByKey) {
+            var pprKey = Acts.SYSTEM_IN_PPR[sys.short] || sys.short;
+            var ks = ToPhrase.toKindByKey(grs, pprKey, data.month);
+            if (ks && ks.length) {
+              toKind = ks.map(function (k) {
+                return ToPhrase.TO_LABEL[k] || k;
+              }).join(', ');
+            }
+          }
+
+          var tpl = (typeof ActFill !== 'undefined')
+            ? ActFill.templateFor(grs, sys.short) : null;
+
+          // если есть шаблон — заполняем его (сохраняет форматирование)
+          if (tpl) {
+            return ActFill.fill(tpl, {
+              grs: grs,
+              object: data.object,
+              inv: data.inv,
+              month: data.month,
+              year: data.year,
+              day: data.day,
+              resp: data.resp,
+              worker: data.worker,
+              operator: data.operator,
+              respFio: data.respFio,
+              workerFio: data.workerFio,
+              operatorFio: data.operatorFio,
+              timeEnd: data.timeEnd,
+              remarks: data.remarks
+            }).then(function (blob) {
+              var fname = ActFill.fileName({
+                systemShort: sys.short,
+                grs: grs,
+                year: data.year,
+                month: data.month
+              });
+              // DOCX → PDF, сохраняем PDF
+              var baseName = fname.replace(/\.docx$/, '');
+
+              return ActPDF.buildFromDocs(
+                [{ blob: blob, name: fname }], { scale: 2 }
+              ).then(function (pdf) {
+                var pdfName = baseName + '.pdf';
+                return App.saveAct(pdf, pdfName, grs, sys, data.year, data.month)
+                  .then(function (how) {
+                    saved++;
+                    names.push(pdfName + ' (' + how + ')');
+
+                    App.addCreatedAct({
+                      grs: grs,
+                      system: sys.short,
+                      systemTitle: sys.title,
+                      month: data.month,
+                      year: data.year,
+                      file: pdfName,
+                      how: how,
+                      data: data
+                    });
+                  });
+              });
+            });
+          }
+
+          // иначе — генерируем с нуля
+          var opts = {
+            grs: grs,
+            system: sys,
+            month: data.month,
+            year: data.year,
+            who: data.worker,
+            operator: data.operator,
+            devices: devices,
+            toKind: toKind
+          };
+
+          var doc = Acts.buildDocx(opts);
+          var fname2 = Acts.actFileName(opts);
+
+          return docx.Packer.toBlob(doc).then(function (blob) {
+            return App.saveAct(blob, fname2, grs, sys, data.year, data.month)
+              .then(function (how) {
+                saved++;
+                names.push(fname2 + ' (' + how + ')');
+              });
+          });
+        }).catch(function (e) {
+          errors.push(sys.short + ': ' + e.message);
+        });
+      });
+
+      chain.then(function () {
+        var msg = 'Создано актов: ' + saved;
+        if (errors.length) msg += ' · ошибок: ' + errors.length;
+
+        App.toast(msg, errors.length ? 'error' : 'success');
+        App.openActsManager(grs, acts,
+          msg + (names.length ? ' — ' + names.join('; ') : '') +
+          (errors.length ? ' · ' + errors.join('; ') : ''));
+      });
+    },
+
+    /* ---------- форма заполнения акта ---------- */
+    /* ---------- добавить свой вариант ---------- */
+    openAddPerson: function (roleId, targetId) {
+      var role = (typeof ActPeople !== 'undefined')
+        ? ActPeople.ROLES.filter(function (r) { return r.id === roleId; })[0]
+        : null;
+
+      var body =
+        '<div class="fgis-intro">Добавить в список «' +
+        esc(role ? role.name : roleId) + '»</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">' +
+        'Должность и ФИО</label>' +
+        '<input type="text" class="input" id="apNew" ' +
+        'placeholder="вед. инженер по АСУ П Петров И.И."></div></div>' +
+        '<div class="dl-note" style="margin-top:12px">' +
+        'Вариант сохранится и будет доступен в следующих актах.</div>';
+
+      App.openModal({
+        title: 'Свой вариант',
+        body: body,
+        footer: '<button class="btn btn-ghost" id="apNewCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="apNewOk">Добавить</button>',
+        after: function () {
+          var inp = document.getElementById('apNew');
+          inp.focus();
+
+          document.getElementById('apNewCancel')
+            .addEventListener('click', App.closeModal);
+
+          document.getElementById('apNewOk').addEventListener('click', function () {
+            var text = inp.value.trim();
+            if (!text) return App.toast('Введите должность и ФИО', 'error');
+
+            ActPeople.addExtra(roleId, text);
+            App.closeModal();
+
+            // обновляем select в форме
+            var sel = document.getElementById(targetId);
+            if (sel) {
+              var o = document.createElement('option');
+              o.value = text;
+              o.textContent = text;
+              sel.appendChild(o);
+              sel.value = text;
+            }
+
+            App.toast('Добавлено в список', 'success');
+          });
+        }
+      });
+    },
+
+    /* ---------- блок выбора человека ---------- */
+    peopleBlock: function (inputId, title, hint, roleId, grs) {
+      var opts = (typeof ActPeople !== 'undefined')
+        ? ActPeople.options(roleId, grs) : [];
+
+      var options;
+      if (opts.length) {
+        options = opts.map(function (o, i) {
+          return '<option value="' + esc(o.value) + '"' +
+            (i === 0 ? ' selected' : '') + '>' + esc(o.label) + '</option>';
+        }).join('');
+      } else {
+        options = '<option value="">— не заполнено —</option>';
+      }
+
+      return '<div class="act-form-group">' +
+        '<div class="act-form-title">' + esc(title) +
+        '<button class="btn btn-xs btn-ghost ap-goto" ' +
+        'data-goto="actpeople" title="Изменить список">список</button>' +
+        '</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">' +
+        esc(hint) + '</label>' +
+        '<select class="select" id="' + inputId + '">' + options + '</select>' +
+        '</div>' +
+        '<div class="form-group"><label class="form-label">&nbsp;</label>' +
+        '<button class="btn btn-ghost btn-sm ap-more" ' +
+        'data-role="' + esc(roleId) + '" data-target="' + inputId + '">' +
+        'другой</button></div>' +
+        '</div></div>';
+    },
+
+    /* ---------- добавить человека на лету ---------- */
+    openAddPerson: function (roleId, targetId) {
+      var role = (typeof ActPeople !== 'undefined')
+        ? ActPeople.ROLES.filter(function (r) { return r.id === roleId; })[0]
+        : null;
+
+      var body =
+        '<div class="fgis-intro">Добавить в список «' +
+        esc(role ? role.name : roleId) + '»</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group"><label class="form-label">Должность</label>' +
+        '<input type="text" class="input" id="apNewPos" ' +
+        'placeholder="вед. инженер по АСУ П" style="min-width:150px"></div>' +
+        '<div class="form-group grow"><label class="form-label">ФИО</label>' +
+        '<input type="text" class="input" id="apNewFio" ' +
+        'placeholder="Петров И.И."></div></div>' +
+        '<div class="dl-note" style="margin-top:12px">' +
+        'Человек сохранится в списке и будет доступен в следующих актах.</div>';
+
+      App.openModal({
+        title: 'Другой человек',
+        body: body,
+        footer: '<button class="btn btn-ghost" id="apNewCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="apNewOk">Добавить</button>',
+        after: function () {
+          var pos = document.getElementById('apNewPos');
+          var fio = document.getElementById('apNewFio');
+          pos.focus();
+
+          document.getElementById('apNewCancel')
+            .addEventListener('click', App.closeModal);
+
+          document.getElementById('apNewOk').addEventListener('click', function () {
+            var p = pos.value.trim();
+            var f = fio.value.trim();
+
+            if (!p && !f) {
+              return App.toast('Введите должность или ФИО', 'error');
+            }
+
+            ActPeople.add(roleId, p, f, roleId === 'operator' ? App.formGrs : '');
+            App.closeModal();
+
+            var sel = document.getElementById(targetId);
+            if (sel) {
+              var text = [p, f].filter(Boolean).join(' ');
+              var o = document.createElement('option');
+              o.value = text;
+              o.textContent = text;
+              sel.appendChild(o);
+              sel.value = text;
+            }
+
+            App.toast('Добавлено', 'success');
+          });
+        }
+      });
+    },
+
+    openActFillForm: function (grs, systems, month, year, onOk) {
+      App.formGrs = grs;
+
+      var sysList = systems.map(function (s) {
+        return '<li>' + esc(s.title) + '</li>';
+      }).join('');
+
+      var monthOpts = Acts.MONTHS.map(function (m, i) {
+        return '<option value="' + (i + 1) + '"' +
+          (i + 1 === month ? ' selected' : '') + '>' + m + '</option>';
+      }).join('');
+
+      var today = new Date();
+      var dayDefault = String(today.getDate()).padStart(2, '0');
+
+      var body =
+        '<div class="fgis-intro">' +
+        'Заполнение акта по ГРС <strong>' + esc(grs) + '</strong></div>' +
+
+        '<div class="act-fill-list"><div class="act-label">Системы</div>' +
+        '<ul>' + sysList + '</ul></div>' +
+
+        // --- период ---
+        '<div class="form-row">' +
+        '<div class="form-group"><label class="form-label">Месяц</label>' +
+        '<select class="select" id="afMonth">' + monthOpts + '</select></div>' +
+        '<div class="form-group"><label class="form-label">Год</label>' +
+        '<input type="number" class="input" id="afYear" value="' + year + '"></div>' +
+        '<div class="form-group"><label class="form-label">День</label>' +
+        '<input type="text" class="input" id="afDay" value="' + dayDefault +
+        '" maxlength="2" placeholder="15"></div>' +
+        '</div>' +
+
+        // --- объект ---
+        '<div class="act-form-group">' +
+        '<div class="act-form-title">Объект</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">' +
+        'Наименование объекта</label>' +
+        '<input type="text" class="input" id="afObject" ' +
+        'placeholder="ТО АГРС-БК-30 АГРС ст. Алексеевской"></div>' +
+        '<div class="form-group"><label class="form-label">Инв. №</label>' +
+        '<input type="text" class="input" id="afInv" ' +
+        'placeholder="070014" style="max-width:110px"></div>' +
+        '</div></div>' +
+
+        // --- комиссия из «Данных для актов» ---
+        App.peopleBlock('afResp', 'Ответственный',
+                    'Вед. инженер по АСУ П — первая подпись', 'resp') +
+        App.peopleBlock('afWorker', 'Кто проводит работы',
+                    'Приборист — вторая подпись', 'worker') +
+        App.peopleBlock('afOperator', 'Оператор ГРС',
+                    'Оператор станции — третья подпись', 'operator', grs) +
+
+        // --- время ---
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">' +
+        'Время окончания работ</label>' +
+        '<input type="text" class="input" id="afTime" ' +
+        'placeholder="14:30"></div></div>' +
+
+        // --- замечания ---
+        '<div class="act-form-group">' +
+        '<div class="act-form-title">Замечания</div>' +
+        '<label class="fg-check" style="margin-bottom:8px">' +
+        '<input type="checkbox" id="afNoRemarks" checked> Нет замечаний' +
+        '</label>' +
+        '<textarea class="input" id="afRemarks" rows="3" ' +
+        'placeholder="Опишите замечания, если есть" ' +
+        'style="display:none;resize:vertical"></textarea>' +
+        '</div>' +
+
+        '<div class="dl-note" style="margin-top:14px">' +
+        'ФИО для подписей берутся из введённых должностей автоматически. ' +
+        'Акт сохранится в папку базы: <strong>acts / ' + esc(grs) +
+        ' / {система} / ' + year + ' / {месяц}</strong>.</div>';
+
+      App.openModal({
+        title: 'Заполнить АКТ',
+        body: body,
+        wide: false,
+        footer: '<button class="btn btn-ghost" id="afCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="afGo">Создать</button>',
+        after: function () {
+          document.getElementById('afCancel').addEventListener('click', App.closeModal);
+
+          // «свой вариант» — добавить в список
+          Array.prototype.slice.call(document.querySelectorAll('.ap-more'))
+            .forEach(function (b) {
+              b.addEventListener('click', function () {
+                App.openAddPerson(b.getAttribute('data-role'),
+                                  b.getAttribute('data-target'));
+              });
+            });
+
+          // «изменить» — перейти к данным
+          Array.prototype.slice.call(document.querySelectorAll('.ap-goto'))
+            .forEach(function (b) {
+              b.addEventListener('click', function () {
+                App.closeModal();
+                App.go('actpeople');
+              });
+            });
+
+          // переключение замечаний
+          var noRem = document.getElementById('afNoRemarks');
+          var remBox = document.getElementById('afRemarks');
+          noRem.addEventListener('change', function () {
+            remBox.style.display = noRem.checked ? 'none' : '';
+            if (!noRem.checked) remBox.focus();
+          });
+
+          document.getElementById('afGo').addEventListener('click', function () {
+            function val(id) {
+              var el = document.getElementById(id);
+              return el ? String(el.value || '').trim() : '';
+            }
+
+            var resp = val('afResp');
+            var worker = val('afWorker');
+            var oper = val('afOperator');
+
+            if (!resp) {
+              return App.toast(
+                'Выберите ответственного (или заполните «Данные для актов»)',
+                'error');
+            }
+            if (!worker) {
+              return App.toast(
+                'Выберите исполнителя работ (или заполните «Данные для актов»)',
+                'error');
+            }
+            if (!oper) {
+              return App.toast(
+                'Выберите оператора ГРС (или заполните «Данные для актов»)',
+                'error');
+            }
+
+            var m = parseInt(val('afMonth'), 10);
+            var y = parseInt(val('afYear'), 10);
+            var day = val('afDay') || '____';
+
+            if (!y || y < 2020 || y > 2100) {
+              return App.toast('Укажите год', 'error');
+            }
+
+            // ФИО для подписей — последние два слова
+            function fioOf(s) {
+              var parts = String(s).split(/\s+/).filter(Boolean);
+              if (parts.length <= 2) return s;
+              return parts.slice(-2).join(' ');
+            }
+
+            var remarks = noRem.checked ? 'Нет замечаний' : val('afRemarks');
+            if (!remarks) remarks = 'Нет замечаний';
+
+            App.closeModal();
+            onOk({
+              month: m,
+              year: y,
+              day: day,
+              object: val('afObject') || ('ТО ГРС ' + grs),
+              inv: val('afInv') || '—',
+              resp: resp,
+              worker: worker,
+              operator: oper,
+              respFio: fioOf(resp),
+              workerFio: fioOf(worker),
+              operatorFio: fioOf(oper),
+              timeEnd: val('afTime'),
+              remarks: remarks
+            });
+          });
+        }
+      });
+    },
+
+    /* ---------- сохранение акта в папку ---------- */
+    saveAct: function (blob, fname, grs, sys, year, month) {
+      // 1. через локальный сервер — файл сразу попадает в папку
+      if (App.isLocalServer()) {
+        return App.postAct(blob, fname, grs, year, month)
+          .catch(function () {
+            return App.saveActFS(blob, fname, grs, sys, year, month);
+          });
+      }
+      // 2. через File System Access API
+      return App.saveActFS(blob, fname, grs, sys, year, month);
+    },
+
+    /* локальный сервер с записью в папку? */
+    isLocalServer: function () {
+      try {
+        var h = location.hostname;
+        return h === '127.0.0.1' || h === 'localhost';
+      } catch (e) {
+        return false;
+      }
+    },
+
+    /* POST на сервер */
+    postAct: function (blob, fname, grs, year, month) {
+      return new Promise(function (resolve, reject) {
+        var r = new FileReader();
+        r.onload = function () {
+          var s = String(r.result);
+          var i = s.indexOf(',');
+          var b64 = i >= 0 ? s.slice(i + 1) : s;
+
+          var body = JSON.stringify({
+            year: year,
+            grs: grs,
+            month: month,
+            file: fname,
+            data: b64
+          });
+
+          var x = new XMLHttpRequest();
+          x.open('POST', '/api/save-act', true);
+          x.setRequestHeader('Content-Type', 'application/json');
+          x.onload = function () {
+            var res = null;
+            try { res = JSON.parse(x.responseText); } catch (e) {}
+            if (x.status === 200 && res && res.ok) {
+              resolve('в папку');
+            } else {
+              reject(new Error((res && res.error) || 'HTTP ' + x.status));
+            }
+          };
+          x.onerror = function () { reject(new Error('сервер недоступен')); };
+          x.send(body);
+        };
+        r.onerror = function () { reject(new Error('чтение файла')); };
+        r.readAsDataURL(blob);
+      });
+    },
+
+    /* File System Access API */
+    saveActFS: function (blob, fname, grs, sys, year, month) {
+      var monthName = Acts.MONTHS[month - 1];
+
+      function downloadBlob(b, name) {
+        var url = URL.createObjectURL(b);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+      }
+
+      if (typeof LocalFS !== 'undefined' && LocalFS.supported() &&
+          typeof LocalFS.loadHandle === 'function') {
+
+        return LocalFS.loadHandle('root')
+          .then(function (root) {
+            if (!root) return null;
+            if (root.queryPermission) {
+              return root.queryPermission({ mode: 'readwrite' })
+                .then(function (st) { return st === 'granted' ? root : null; })
+                .catch(function () { return null; });
+            }
+            return root;
+          })
+          .then(function (root) {
+            if (!root) {
+              downloadBlob(blob, fname);
+              return 'в загрузки';
+            }
+            var parts = ['Создано из сайта', 'Акты проверки по ГРС',
+                         String(year), grs, monthName];
+            return LocalFS.writeFile(root, parts.join('/') + '/' + fname, blob)
+              .then(function () { return 'в папку'; })
+              .catch(function () {
+                downloadBlob(blob, fname);
+                return 'в загрузки';
+              });
+          })
+          .catch(function () {
+            downloadBlob(blob, fname);
+            return 'в загрузки';
+          });
+      }
+
+      downloadBlob(blob, fname);
+      return Promise.resolve('в загрузки');
+    },
+
+    /* ---------- печать актов ---------- */
+    printActs: function (grs, systems, month, year) {
+      var pages = systems.map(function (sys) {
+        var devices = Acts.devicesFor(grs, sys.short);
+        var toKind = '';
+
+        if (typeof ToPhrase !== 'undefined' && ToPhrase.toKindByKey) {
+          var pprKey = Acts.SYSTEM_IN_PPR[sys.short] || sys.short;
+          var ks = ToPhrase.toKindByKey(grs, pprKey, month);
+          if (ks && ks.length) {
+            toKind = ks.map(function (k) {
+              return ToPhrase.TO_LABEL[k] || k;
+            }).join(', ');
+          }
+        }
+
+        return Acts.actHtml({
+          grs: grs,
+          system: sys,
+          month: month,
+          year: year,
+          who: '',
+          operator: '',
+          devices: devices,
+          toKind: toKind
+        });
+      }).join('<div class="act-break"></div>');
+
+      var body = '<div class="acts-print">' + pages + '</div>';
+
+      App.openModal({
+        title: 'Печать актов — ' + grs + ' · ' + Acts.MONTHS[month - 1] + ' ' + year,
+        body: body,
+        wide: true,
+        footer: '<button class="btn btn-ghost" id="apClose">Закрыть</button>' +
+                '<button class="btn btn-primary" id="apPrint">Печать</button>',
+        after: function () {
+          document.getElementById('apClose').addEventListener('click', App.closeModal);
+          document.getElementById('apPrint').addEventListener('click', function () {
+            window.print();
+          });
+        }
+      });
+    },
+
+    /* ---------- убрать запись ТО ---------- */
+    openRemoveToRecord: function (rec, onDone, onCancel) {
+      var body =
+        '<p style="font-size:13px;margin-bottom:14px;color:var(--grey-700)">' +
+        'Запись будет удалена из журнала ТО и из формуляров этой системы.</p>' +
+        '<div class="doc-upload-info" style="margin-bottom:14px">' +
+        '<strong>' + esc(rec.grs) + '</strong><br>' +
+        '<span style="font-size:11.5px;color:var(--grey-500)">' +
+        esc(rec.system) + ' · ' + esc(rec.date) + '</span></div>' +
+        '<div class="form-row">' +
+        '<div class="form-group grow"><label class="form-label">Пароль</label>' +
+        '<input type="password" class="input" id="trPwd" ' +
+        'placeholder="Пароль администратора"></div></div>';
+
+      App.openModal({
+        title: 'Убрать запись ТО',
+        body: body,
+        footer: '<button class="btn btn-ghost" id="trCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="trDelete">Убрать</button>',
+        after: function () {
+          var pwd = document.getElementById('trPwd');
+          pwd.focus();
+
+          document.getElementById('trCancel').addEventListener('click', function () {
+            App.closeModal();
+            if (typeof onCancel === 'function') onCancel();
+          });
+
+          document.getElementById('trDelete').addEventListener('click', function () {
+            var pw = Store.getPasswords();
+            var need = pw.RemoveNote || '1234';
+
+            if (pwd.value !== need) {
+              App.toast('Неверный пароль', 'error');
+              pwd.value = '';
+              pwd.focus();
+              return;
+            }
+
+            var btn = document.getElementById('trDelete');
+            btn.disabled = true;
+            btn.textContent = 'Удаление…';
+
+            Api.to.remove(rec.id).then(function () {
+              App.closeModal();
+              App.toast('Запись убрана из журнала и формуляров', 'success');
+              if (typeof onDone === 'function') onDone();
+            }).catch(function (e) {
+              btn.disabled = false;
+              btn.textContent = 'Убрать';
+              App.toast('Ошибка: ' + e.message, 'error');
+            });
+          });
+        }
+      });
+    },
+
     /* ---------- история бэкапов ---------- */
     openBackupList: function () {
       App.openModal({
@@ -2457,14 +4900,295 @@
               });
             }).then(function () {
               App.closeModal();
-              App.toast('Замечание добавлено', 'success');
+              App.showSent('Замечание', true);
               if (typeof onDone === 'function') onDone();
             }).catch(function (e) {
               btn.disabled = false;
               btn.textContent = 'Добавить';
-              App.toast('Ошибка: ' + e.message, 'error');
+
+              // нет сети — в очередь
+              if (typeof Offline !== 'undefined') {
+                Offline.enqueue({
+                  type: 'note',
+                  title: 'Замечание',
+                  payload: {
+                    grs: grs, date: date, text: text,
+                    author: author, photoPath: photoPath
+                  }
+                });
+                App.closeModal();
+                App.showSent('Замечание', false);
+                if (typeof onDone === 'function') onDone();
+              } else {
+                App.toast('Ошибка: ' + e.message, 'error');
+              }
             });
           });
+        }
+      });
+    },
+
+    /* ============================================================
+       СИНХРОНИЗАЦИЯ С СЕРВЕРОМ (локальный — основной)
+       ============================================================ */
+    _lastRemote: null,
+
+    /* стянуть данные с Supabase и сравнить с прошлым разом */
+    pullRemote: function () {
+      if (!Api.notes || !Api.to) {
+        return Promise.resolve({ ok: false, reason: 'нет API' });
+      }
+
+      return Promise.all([
+        Api.to.list().catch(function () { return []; }),
+        Api.notes.list().catch(function () { return []; })
+      ]).then(function (res) {
+        var tos = res[0] || [];
+        var notes = res[1] || [];
+
+        var prev = App._lastRemote;
+        try {
+          var raw = localStorage.getItem('grs_remote_snap');
+          if (!prev && raw) prev = JSON.parse(raw);
+        } catch (e) {}
+
+        var snap = {
+          to: tos.length,
+          notes: notes.length,
+          ts: new Date().toISOString()
+        };
+
+        var newTo = prev ? Math.max(0, tos.length - (prev.to || 0)) : 0;
+        var newNotes = prev ? Math.max(0, notes.length - (prev.notes || 0)) : 0;
+
+        // последняя запись ТО
+        var lastTo = tos.length
+          ? tos.slice().sort(function (a, b) {
+              return String(b.date || '').localeCompare(String(a.date || ''));
+            })[0]
+          : null;
+
+        App._lastRemote = snap;
+        try {
+          localStorage.setItem('grs_remote_snap', JSON.stringify(snap));
+          localStorage.setItem('grs_remote_ts', snap.ts);
+        } catch (e) {}
+
+        return {
+          ok: true,
+          totalTo: tos.length,
+          totalNotes: notes.length,
+          newTo: newTo,
+          newNotes: newNotes,
+          lastTo: lastTo,
+          ts: snap.ts,
+          first: !prev
+        };
+      });
+    },
+
+    /* отрисовать состояние синхронизации */
+    renderSyncState: function (res) {
+      var box = document.getElementById('syncState');
+      if (!box) return;
+
+      if (!res || !res.ok) {
+        box.innerHTML = '<div class="sync-line err">Сервер недоступен</div>';
+        return;
+      }
+
+      var d = new Date(res.ts);
+      var time = d.toLocaleDateString('ru-RU') + ' ' +
+        d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+      var html = '<div class="sync-line">' +
+        '<span class="sync-dot ok"></span>' +
+        'Связь с сервером: <b>' + esc(time) + '</b></div>';
+
+      html += '<div class="sync-line">Записей ТО: <b>' + res.totalTo +
+        '</b> · замечаний: <b>' + res.totalNotes + '</b></div>';
+
+      if (res.newTo > 0 || res.newNotes > 0) {
+        html += '<div class="sync-line new">' +
+          'Новых с прошлой проверки: ' +
+          (res.newTo ? 'ТО ' + res.newTo : '') +
+          (res.newTo && res.newNotes ? ', ' : '') +
+          (res.newNotes ? 'замечаний ' + res.newNotes : '') +
+          '</div>';
+      }
+
+      if (res.lastTo) {
+        html += '<div class="sync-line muted">Последнее ТО: ' +
+          esc(res.lastTo.date || '') + ' · ' + esc(res.lastTo.grs || '') +
+          ' · ' + esc(String(res.lastTo.system || '').slice(0, 40)) +
+          '</div>';
+      }
+
+      box.innerHTML = html;
+    },
+
+    /* ============================================================
+       ПУБЛИКАЦИЯ НА САЙТ И В ПРИЛОЖЕНИЕ
+       ============================================================ */
+    bindPublish: function () {
+      var go = document.getElementById('pubGo');
+      var goWeb = document.getElementById('pubGoWeb');
+      var logBox = document.getElementById('pubLog');
+      var notesInput = document.getElementById('pubNotes');
+      var verBox = document.getElementById('pubVer');
+
+      if (!go && !goWeb) return;
+
+      // текущая версия
+      if (verBox) {
+        fetch('../_site/site/js/version.js', { cache: 'no-store' })
+          .then(function (r) { return r.text(); })
+          .then(function (txt) {
+            var m = /code:\s*(\d+)/.exec(txt);
+            var n = /name:\s*['"]([^'"]+)/.exec(txt);
+            if (m && n) {
+              verBox.innerHTML = 'Версия на сайте: <b>' + n[1] +
+                ' (' + m[1] + ')</b>';
+            }
+          })
+          .catch(function () {});
+      }
+
+      function start(withApk) {
+        var notes = (notesInput && notesInput.value.trim()) ||
+          'Обновление локального сайта';
+
+        [go, goWeb].forEach(function (b) {
+          if (b) { b.disabled = true; }
+        });
+        go.textContent = 'Публикую…';
+
+        if (logBox) {
+          logBox.innerHTML = '<div class="pub-line">Отправляю…</div>';
+        }
+
+        fetch('/api/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ notes: notes, apk: withApk })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (!res.ok) throw new Error(res.error || 'не удалось начать');
+            poll();
+          })
+          .catch(function (e) {
+            App.toast('Ошибка: ' + e.message, 'error');
+            [go, goWeb].forEach(function (b) { if (b) b.disabled = false; });
+            go.textContent = 'Отправить на сайт и в приложение';
+          });
+      }
+
+      var pollTimer = null;
+
+      function poll() {
+        fetch('/api/publish-status', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (st) {
+            if (logBox && st.log) {
+              logBox.innerHTML = st.log.slice(-14).map(function (l) {
+                var cls = l.charAt(0) === '!' ? 'pub-line err' : 'pub-line';
+                return '<div class="' + cls + '">' +
+                  esc(l.replace(/^!\s*/, '')) + '</div>';
+              }).join('');
+              logBox.scrollTop = logBox.scrollHeight;
+            }
+
+            if (st.running) {
+              pollTimer = setTimeout(poll, 1200);
+              return;
+            }
+
+            // завершено
+            [go, goWeb].forEach(function (b) { if (b) b.disabled = false; });
+            go.textContent = 'Отправить на сайт и в приложение';
+
+            if (st.done) {
+              if (st.ok) {
+                App.showPublishDone(true, st.version);
+              } else {
+                App.showPublishDone(false, st.version);
+              }
+            }
+          })
+          .catch(function () {
+            pollTimer = setTimeout(poll, 3000);
+          });
+      }
+
+      if (go) {
+        go.addEventListener('click', function () { start(true); });
+      }
+      if (goWeb) {
+        goWeb.addEventListener('click', function () { start(false); });
+      }
+    },
+
+    showPublishDone: function (ok, version) {
+      var body =
+        '<div class="sent-box ' + (ok ? 'ok' : 'wait') + '">' +
+        '<div class="sent-icon">' + (ok ? '\u2713' : '!') + '</div>' +
+        '<div class="sent-title">' +
+        (ok ? 'Опубликовано' : 'Не удалось опубликовать') +
+        '</div>' +
+        '<div class="sent-text">' +
+        (ok
+          ? 'Сайт обновлён' + (version ? ', версия ' + version : '') + '.'
+          : 'Смотрите журнал публикации на главной.') +
+        '</div>' +
+        (ok
+          ? '<div class="sent-hint">' +
+            'https://111mishanya111.github.io/GRS/</div>'
+          : '') +
+        '</div>';
+
+      App.openModal({
+        title: ok ? 'Готово' : 'Ошибка',
+        body: body,
+        footer: '<button class="btn btn-primary" id="pubOk">Понятно</button>',
+        after: function () {
+          document.getElementById('pubOk')
+            .addEventListener('click', App.closeModal);
+        }
+      });
+    },
+
+    /* ============================================================
+       ОКОШКО РЕЗУЛЬТАТА ОТПРАВКИ
+       ============================================================ */
+    showSent: function (what, ok) {
+      var isOk = ok !== false;
+
+      var body =
+        '<div class="sent-box ' + (isOk ? 'ok' : 'wait') + '">' +
+        '<div class="sent-icon">' + (isOk ? '\u2713' : '\u23F3') + '</div>' +
+        '<div class="sent-title">' +
+        (isOk ? 'Успешно отправлено' : 'Сохранено на телефоне') +
+        '</div>' +
+        '<div class="sent-text">' +
+        (isOk
+          ? (what || 'Запись') + ' отправлено на сервер.'
+          : (what || 'Запись') + ' сохранено. Отправится автоматически, ' +
+            'когда появится интернет.') +
+        '</div>' +
+        (!isOk
+          ? '<div class="sent-hint">Посмотреть: главная \u2192 ' +
+            '\u00ABДанные на отправку\u00BB</div>'
+          : '') +
+        '</div>';
+
+      App.openModal({
+        title: isOk ? 'Готово' : 'Нет связи',
+        body: body,
+        footer: '<button class="btn btn-primary" id="sentOk">Понятно</button>',
+        after: function () {
+          document.getElementById('sentOk')
+            .addEventListener('click', App.closeModal);
         }
       });
     },

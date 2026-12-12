@@ -2304,3 +2304,1396 @@ table.data a:hover { text-decoration: underline; }
     gap: 6px;
   }
 }
+/* ==================== МОБИЛЬНОЕ ПРИЛОЖЕНИЕ ==================== */
+/* Синяя полоса сверху + безопасные отступы для статус-бара */
+
+/* признак приложения выставляется в app.js */
+body.is-app .topbar {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+body.is-app::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--blue);
+  z-index: 300;
+  pointer-events: none;
+}
+
+body.is-app .topbar {
+  border-top: 4px solid var(--blue);
+}
+
+/* ссылка на скачивание только на сайте, в приложении скрыта */
+body.is-app .login-download {
+  display: none !important;
+}
+
+/* на телефоне кнопки шапки не должны уезжать под статус-бар */
+@media (max-width: 900px) {
+  body.is-app .topbar {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 6px);
+  }
+
+  .topbar-right {
+    align-items: center;
+  }
+
+  .topbar-home .nav-link,
+  .topbar-right .btn,
+  .role-badge {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+/* ==================== АКТЫ ПРОВЕРКИ ==================== */
+
+.act-page {
+  background: #fff;
+  padding: 28px 32px;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 12pt;
+  color: #000;
+  line-height: 1.45;
+  max-width: 820px;
+  margin: 0 auto 24px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.1);
+}
+
+.act-break {
+  height: 20px;
+  border-top: 2px dashed var(--grey-300);
+  margin: 20px auto;
+  max-width: 820px;
+}
+
+.act-head {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.act-org {
+  font-size: 9.5pt;
+  color: #555;
+  margin-bottom: 12px;
+}
+
+.act-no {
+  font-size: 10pt;
+  color: #555;
+  margin-bottom: 8px;
+}
+
+.act-head h1 {
+  font-size: 14pt;
+  font-weight: 700;
+  margin: 0 0 10px;
+  text-transform: none;
+  color: #000;
+}
+
+.act-grs {
+  font-size: 13pt;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.act-date {
+  font-size: 11pt;
+  margin-top: 8px;
+}
+
+.act-section {
+  margin: 14px 0;
+}
+
+.act-label {
+  font-size: 10pt;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: .3px;
+  margin-bottom: 3px;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-weight: 700;
+}
+
+.act-value {
+  font-size: 12pt;
+  border-bottom: 1px solid #ccc;
+  padding-bottom: 3px;
+}
+
+.act-text {
+  margin: 16px 0;
+  text-align: justify;
+}
+
+.act-commission {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+}
+
+.act-commission td {
+  padding: 5px 8px;
+  border: 1px solid #999;
+  font-size: 11pt;
+}
+
+.act-commission td:first-child {
+  width: 38%;
+  background: #f5f5f5;
+  font-weight: 600;
+}
+
+.act-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: 10pt;
+}
+
+.act-table th,
+.act-table td {
+  border: 1px solid #666;
+  padding: 5px 7px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.act-table th {
+  background: #E8EEF7;
+  font-weight: 700;
+  font-size: 9.5pt;
+}
+
+.act-sign {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 40px;
+  font-size: 11pt;
+}
+
+.act-sign td {
+  padding: 14px 8px 6px;
+  border-bottom: 1px solid #999;
+}
+
+.act-sign td:first-child {
+  width: 30%;
+  border-bottom: none;
+  font-weight: 600;
+}
+
+.act-sign td:last-child {
+  width: 28%;
+}
+
+.act-foot {
+  margin-top: 30px;
+  font-size: 9.5pt;
+  color: #666;
+}
+
+.act-fill-list {
+  margin: 14px 0;
+  padding: 12px 14px;
+  background: var(--grey-50);
+  border-radius: var(--radius-sm);
+}
+
+.act-fill-list ul {
+  margin: 6px 0 0 18px;
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+
+.acts-print {
+  background: var(--grey-100);
+  padding: 16px;
+  border-radius: 4px;
+}
+
+@media print {
+  .act-break { display: none; }
+  .act-page {
+    box-shadow: none;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    page-break-after: always;
+  }
+  .act-page:last-child { page-break-after: auto; }
+  .acts-print { background: none; padding: 0; }
+  .act-table th { background: #E8EEF7 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+/* ==================== ФОРМУЛЯРЫ ==================== */
+
+.formulary-wrap {
+  background: var(--grey-100);
+  padding: 16px;
+  border-radius: 4px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.form-page {
+  background: #fff;
+  padding: 26px 30px;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 11.5pt;
+  color: #000;
+  line-height: 1.4;
+  max-width: 800px;
+  margin: 0 auto;
+  box-shadow: 0 2px 10px rgba(0,0,0,.1);
+}
+
+.form-head {
+  text-align: center;
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #004C97;
+}
+
+.form-org {
+  font-size: 9pt;
+  color: #666;
+  margin-bottom: 10px;
+  font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+.form-head h1 {
+  font-size: 15pt;
+  font-weight: 700;
+  margin: 0 0 6px;
+  color: #004C97;
+}
+
+.form-sub {
+  font-size: 10.5pt;
+  color: #333;
+  margin-bottom: 10px;
+}
+
+.form-grs {
+  font-size: 13pt;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.form-year {
+  font-size: 11pt;
+  color: #555;
+}
+
+.form-section {
+  margin: 18px 0;
+}
+
+.form-label {
+  font-size: 10pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .3px;
+  color: #004C97;
+  margin-bottom: 6px;
+  font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+.form-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9.5pt;
+  margin: 8px 0;
+}
+
+.form-table th,
+.form-table td {
+  border: 1px solid #666;
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.form-table th {
+  background: #E8EEF7;
+  font-weight: 700;
+  font-size: 9pt;
+}
+
+.form-table td.mono {
+  font-family: 'Consolas', monospace;
+  font-size: 9pt;
+}
+
+.form-serial {
+  margin-top: 8px;
+  font-size: 10.5pt;
+}
+
+.form-foot {
+  margin-top: 24px;
+  font-size: 8.5pt;
+  color: #888;
+  text-align: right;
+  font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+@media print {
+  .formulary-wrap { background: none; padding: 0; max-height: none; overflow: visible; }
+  .form-page { box-shadow: none; margin: 0; padding: 0; max-width: none; }
+  .form-table th { background: #E8EEF7 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+/* ==================== ЧТЕНИЕ PDF НА ТЕЛЕФОНЕ ==================== */
+
+.docview-body {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.dv-canvas {
+  /* резкость на экранах высокой плотности */
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  /* при увеличении прокрутка, не сжатие */
+  max-width: none;
+}
+
+@media (max-width: 900px) {
+  .docview {
+    height: 78vh;
+  }
+
+  .docview-body {
+    padding: 6px;
+  }
+
+  .dv-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 17px;
+  }
+
+  .dv-page {
+    font-size: 12px;
+  }
+
+  /* кнопки зума крупнее для пальца */
+  .docview-tools {
+    gap: 6px;
+  }
+}
+/* ==================== ФОРМА ЗАПОЛНЕНИЯ АКТА ==================== */
+
+.act-form-group {
+  margin: 16px 0;
+  padding: 12px 14px;
+  background: var(--grey-50);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--blue);
+}
+
+.act-form-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  color: var(--blue);
+  margin-bottom: 8px;
+}
+
+.act-form-group .form-row {
+  margin-bottom: 0;
+}
+
+.act-form-group textarea.input {
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 8px 10px;
+}
+
+#afNoRemarks {
+  margin-right: 6px;
+}
+/* ==================== ПЕЧАТЬ АКТОВ В PDF ==================== */
+
+.pp-filters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin: 14px 0;
+}
+
+.pp-col {
+  background: var(--grey-50);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.pp-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  color: var(--blue);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pp-col .fg-check {
+  display: flex;
+  align-items: center;
+  font-size: 12.5px;
+  padding: 3px 0;
+  cursor: pointer;
+}
+
+.pp-col .fg-check input {
+  margin-right: 6px;
+}
+
+.pp-count {
+  font-size: 12.5px;
+  color: var(--grey-700);
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  background: var(--blue-bg, #E8EEF7);
+  border-radius: var(--radius-sm);
+}
+
+.pdf-preview {
+  background: var(--grey-100);
+  padding: 14px;
+  border-radius: 4px;
+  max-height: 68vh;
+  overflow-y: auto;
+}
+
+.pdf-wrap {
+  background: #fff;
+  padding: 10mm 8mm;
+  max-width: 820px;
+  margin: 0 auto;
+  box-shadow: 0 2px 10px rgba(0,0,0,.1);
+}
+
+.pdf-wrap table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 9pt;
+  font-family: 'Times New Roman', Times, serif;
+  margin: 8px 0;
+}
+
+.pdf-wrap td,
+.pdf-wrap th {
+  border: 1px solid #666;
+  padding: 3px 5px;
+  vertical-align: top;
+}
+
+.pdf-wrap p {
+  margin: 4px 0;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 11pt;
+  line-height: 1.35;
+}
+
+.pdf-act {
+  padding-bottom: 16px;
+  border-bottom: 2px dashed var(--grey-300);
+  margin-bottom: 16px;
+}
+
+.pdf-act:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .pp-filters {
+    grid-template-columns: 1fr;
+  }
+  .pp-col {
+    max-height: 140px;
+  }
+}
+
+@media print {
+  .pdf-wrap { box-shadow: none; padding: 0; max-width: none; }
+  .pdf-act { border-bottom: none; padding-bottom: 0; page-break-after: always; }
+  .pdf-act:last-child { page-break-after: auto; }
+}
+/* ==================== ПЕЧАТЬ: ПЕРИОД ==================== */
+
+.pp-period {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  padding: 12px 14px;
+  background: var(--blue-bg, #E8EEF7);
+  border-radius: var(--radius-sm);
+  margin: 14px 0;
+}
+
+.pp-period .form-group {
+  margin-bottom: 0;
+}
+
+.pp-period .form-label {
+  font-size: 10.5px;
+  margin-bottom: 4px;
+}
+
+.pdf-act-head {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  color: #004C97;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  padding: 4px 0 8px;
+  border-bottom: 1px solid #ccc;
+  margin-bottom: 10px;
+}
+/* ==================== PDF И ОТПРАВКА НА ПОЧТУ ==================== */
+
+.pp-status {
+  margin-top: 10px;
+  min-height: 22px;
+  text-align: center;
+}
+
+.pp-status .tag {
+  font-size: 11.5px;
+  padding: 4px 12px;
+}
+
+.tag-red {
+  background: #FDECEA;
+  color: #C0392B;
+  border: 1px solid #F5C6C0;
+}
+
+@media (max-width: 900px) {
+  /* в приложении кнопки крупнее */
+  .modal-footer .btn {
+    min-height: 40px;
+    font-size: 13px;
+  }
+}
+/* ==================== ТОЧНЫЙ РЕНДЕР DOCX ==================== */
+
+.pdf-preview {
+  background: var(--grey-100);
+  padding: 14px;
+  border-radius: 4px;
+  max-height: 72vh;
+  overflow-y: auto;
+}
+
+.pdf-doc {
+  margin-bottom: 20px;
+}
+
+.pdf-doc-head {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  color: #004C97;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  padding: 4px 0 8px;
+  max-width: 794px;
+  margin: 0 auto;
+}
+
+.pdf-doc-body {
+  background: #E8EAED;
+  border-radius: 3px;
+  overflow-x: auto;
+}
+
+/* страница A4 — как в Word */
+.pdf-doc-body .docx-wrapper {
+  background: #E8EAED;
+  padding: 12px 0;
+}
+
+.pdf-doc-body section.docx {
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(0,0,0,.14);
+  margin: 0 auto 12px !important;
+}
+
+/* не даём стилям сайта испортить документ */
+.pdf-doc-body table {
+  border-collapse: collapse;
+}
+
+.pdf-doc-body p {
+  margin: 0;
+}
+
+/* просмотрщик Word в документации */
+.dv-docx-view .docx-wrapper {
+  background: #E8EAED;
+  padding: 10px 0;
+}
+
+.dv-docx-view section.docx {
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,.12);
+  margin: 0 auto 10px !important;
+}
+
+@media print {
+  .pdf-doc-head { display: none; }
+  .pdf-doc-body { background: #fff; }
+  .pdf-doc-body .docx-wrapper { background: #fff; padding: 0; }
+  .pdf-doc-body section.docx {
+    box-shadow: none;
+    margin: 0 !important;
+    page-break-after: always;
+  }
+}
+/* ==================== ДАННЫЕ ДЛЯ АКТОВ ==================== */
+
+.ap-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.ap-card {
+  background: var(--grey-50);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--blue);
+  padding: 14px 16px;
+}
+
+.ap-head {
+  margin-bottom: 10px;
+}
+
+.ap-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--grey-800);
+  margin-bottom: 2px;
+}
+
+.ap-hint {
+  font-size: 11.5px;
+  color: var(--grey-500);
+}
+
+.ap-preview {
+  margin-top: 10px;
+  padding: 7px 12px;
+  background: #fff;
+  border: 1px dashed var(--grey-300);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.ap-extra {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #fff;
+  border: 1px solid var(--grey-300);
+  border-radius: 12px;
+  padding: 3px 6px 3px 10px;
+  font-size: 11.5px;
+  color: var(--grey-700);
+}
+
+.ap-del {
+  border: none;
+  background: var(--grey-200);
+  color: var(--grey-600);
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
+}
+
+.ap-del:hover {
+  background: var(--red);
+  color: #fff;
+}
+
+/* кнопка «изменить» в заголовке блока акта */
+.act-form-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.act-form-title .ap-goto {
+  font-size: 10px;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 1px 6px;
+  opacity: .7;
+}
+
+.act-form-title .ap-goto:hover {
+  opacity: 1;
+}
+
+@media (max-width: 900px) {
+  .ap-card .form-row {
+    flex-direction: column;
+  }
+  .ap-card .form-group {
+    width: 100%;
+  }
+}
+/* ==================== ДАННЫЕ ДЛЯ АКТОВ (СПИСКИ) ==================== */
+
+.ap-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.ap-card {
+  background: var(--grey-50);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--blue);
+  padding: 14px 16px;
+}
+
+.ap-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.ap-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--grey-800);
+  margin-bottom: 2px;
+}
+
+.ap-cnt {
+  display: inline-block;
+  background: var(--blue);
+  color: #fff;
+  font-size: 10px;
+  padding: 1px 7px;
+  border-radius: 9px;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
+.ap-hint {
+  font-size: 11.5px;
+  color: var(--grey-500);
+}
+
+.ap-people {
+  display: grid;
+  gap: 6px;
+}
+
+.ap-person {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-sm);
+  padding: 5px 8px;
+}
+
+.ap-main-col {
+  width: 22px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.ap-star {
+  color: #F5A623;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.ap-make-main {
+  border: none;
+  background: none;
+  color: var(--grey-300);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ap-make-main:hover {
+  color: #F5A623;
+}
+
+.ap-person .ap-pos {
+  flex: 1 1 45%;
+  min-width: 0;
+  font-size: 12.5px;
+  padding: 5px 8px;
+}
+
+.ap-person .ap-fio {
+  flex: 1 1 35%;
+  min-width: 0;
+  font-size: 12.5px;
+  padding: 5px 8px;
+}
+
+.ap-remove {
+  border: none;
+  background: var(--grey-100);
+  color: var(--grey-500);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.ap-remove:hover {
+  background: var(--red);
+  color: #fff;
+}
+
+.ap-empty {
+  font-size: 12px;
+  color: var(--grey-400);
+  padding: 6px 2px;
+  font-style: italic;
+}
+
+.ap-note {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--grey-500);
+}
+
+.ap-warn {
+  margin-top: 12px;
+  padding: 9px 14px;
+  background: var(--orange-bg, #FFF4E5);
+  border-left: 3px solid var(--orange, #E67E22);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  color: #8A4B0F;
+}
+
+.ap-ok {
+  margin-top: 12px;
+  padding: 9px 14px;
+  background: #EAF7EE;
+  border-left: 3px solid #27AE60;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  color: #1E7A42;
+}
+
+@media (max-width: 900px) {
+  .ap-person {
+    flex-wrap: wrap;
+  }
+  .ap-person .ap-pos,
+  .ap-person .ap-fio {
+    flex: 1 1 100%;
+  }
+  .ap-head {
+    flex-direction: column;
+  }
+}
+/* ГРС у оператора */
+.ap-person .ap-grs {
+  flex: 0 0 130px;
+  font-size: 11.5px;
+  padding: 4px 6px;
+}
+
+@media (max-width: 900px) {
+  .ap-person .ap-grs {
+    flex: 1 1 100%;
+  }
+}
+/* ==================== ОТЧЁТ О ТО ==================== */
+
+.to-report th {
+  font-size: 10px;
+  line-height: 1.25;
+  padding: 6px 4px;
+  vertical-align: middle;
+}
+
+.to-report td {
+  font-size: 10.5px;
+  padding: 5px 4px;
+  vertical-align: top;
+  line-height: 1.35;
+}
+
+.to-report .sign-cell {
+  border-bottom: 1px solid #999;
+  background: #fff;
+  min-width: 60px;
+}
+
+.sign-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 28px;
+}
+
+.sign-table td {
+  padding: 16px 6px 5px;
+  font-size: 11pt;
+  font-family: 'Times New Roman', Times, serif;
+}
+
+.sign-table .sign-label {
+  width: 22%;
+  border-bottom: none;
+}
+
+.sign-table .sign-value {
+  width: 40%;
+  border-bottom: 1px solid #333;
+}
+
+.sign-table .sign-line {
+  width: 30%;
+  border-bottom: 1px solid #333;
+  text-align: center;
+  font-size: 9pt;
+  color: #777;
+}
+
+/* кнопка скачивания приложения */
+.ver-btn.ver-download {
+  display: inline-block;
+  text-decoration: none;
+  text-align: center;
+  margin-top: 6px;
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+}
+
+.ver-btn.ver-download:hover {
+  background: #003a75;
+  color: #fff;
+}
+
+@media (max-width: 900px) {
+  .ver-right {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ver-btn.ver-download {
+    margin-top: 0;
+  }
+}
+
+@media print {
+  .to-report { font-size: 9pt; }
+  .to-report th, .to-report td { font-size: 8.5pt; }
+}
+/* ==================== ВИД ТО / МЕСТО УСТАНОВКИ ==================== */
+
+.to-kind-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #E8EEF7;
+  color: #004C97;
+  white-space: nowrap;
+}
+
+.si-place {
+  font-size: 11.5px;
+  color: var(--grey-700);
+}
+
+.si-place-empty {
+  color: var(--grey-400);
+}
+/* ==================== ЖУРНАЛ ППЗ ==================== */
+
+.ppz-wrap {
+  background: var(--grey-100);
+  padding: 14px;
+  border-radius: 4px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.ppz-head {
+  background: #fff;
+  padding: 18px 22px;
+  text-align: center;
+  border-radius: 4px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+
+.ppz-org {
+  font-size: 11pt;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.ppz-title {
+  font-size: 15pt;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin: 10px 0 2px;
+}
+
+.ppz-sub {
+  font-size: 11pt;
+  color: #333;
+}
+
+.ppz-grs {
+  font-size: 12pt;
+  font-weight: 600;
+  color: #004C97;
+  margin-top: 8px;
+}
+
+.ppz-section {
+  background: #fff;
+  padding: 12px 14px;
+  border-radius: 4px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+
+.ppz-sec-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #004C97;
+  text-transform: uppercase;
+  letter-spacing: .3px;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #E0E4EA;
+}
+
+.ppz-table th {
+  font-size: 10px;
+  line-height: 1.25;
+  padding: 6px 5px;
+}
+
+.ppz-table td {
+  font-size: 10.5px;
+  padding: 5px;
+  vertical-align: top;
+}
+
+.ppz-table .sign-cell {
+  border-bottom: 1px solid #999;
+  min-width: 60px;
+}
+
+.tag-red {
+  background: #FDECEA;
+  color: #C0392B;
+  border: 1px solid #F5C6C0;
+}
+
+@media print {
+  .ppz-wrap { background: #fff; padding: 0; max-height: none; overflow: visible; }
+  .ppz-head, .ppz-section { box-shadow: none; }
+  .ppz-section { page-break-inside: avoid; }
+}
+/* ==================== ВЫБОР ОС ==================== */
+
+.os-pick {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.os-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 14px 10px;
+  background: #fff;
+  border: 2px solid var(--grey-300);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all .15s;
+  font-family: inherit;
+}
+
+.os-btn:hover {
+  border-color: var(--blue);
+  background: #F4F8FD;
+}
+
+.os-btn.active {
+  border-color: var(--blue);
+  background: #E8EEF7;
+}
+
+.os-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.os-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--grey-800);
+}
+
+.os-hint {
+  font-size: 10.5px;
+  color: var(--grey-500);
+}
+
+@media (max-width: 520px) {
+  .os-pick { flex-direction: column; }
+  .os-btn { flex-direction: row; gap: 10px; padding: 12px 14px; }
+}
+/* кнопка «Главная» на странице загрузки */
+.dl-home {
+  display: inline-block;
+  padding: 9px 18px;
+  background: #fff;
+  color: var(--blue);
+  border: 1.5px solid var(--blue);
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  align-self: center;
+}
+
+.dl-home:hover {
+  background: var(--blue);
+  color: #fff;
+}
+
+@media (max-width: 520px) {
+  .dl-head {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .dl-home {
+    width: 100%;
+    text-align: center;
+  }
+}
+/* ==================== СТАТУС ОТПРАВКИ И ОЧЕРЕДЬ ==================== */
+
+.sent-box {
+  text-align: center;
+  padding: 26px 20px;
+}
+
+.sent-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.sent-box.ok .sent-icon {
+  background: var(--green);
+}
+
+.sent-box.wait .sent-icon {
+  background: var(--orange);
+}
+
+.sent-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--grey-900);
+  margin-bottom: 8px;
+}
+
+.sent-text {
+  font-size: 13.5px;
+  color: var(--grey-600);
+  line-height: 1.6;
+}
+
+.sent-hint {
+  margin-top: 14px;
+  padding: 10px 14px;
+  background: var(--orange-bg);
+  color: #8A5A00;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+
+.ob-status {
+  padding: 12px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ob-status.on {
+  background: #E8F5E9;
+  color: #1B5E20;
+}
+
+.ob-status.off {
+  background: #FFF3E0;
+  color: #8A5A00;
+}
+
+/* значок очереди в меню */
+.nav-badge-out {
+  display: inline-block;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  margin-left: 5px;
+  background: var(--red);
+  color: #fff;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+/* ==================== ПУБЛИКАЦИЯ ==================== */
+
+.pub-ver {
+  font-size: 12px;
+  color: var(--grey-600);
+  margin-bottom: 12px;
+}
+
+.pub-log {
+  margin-top: 14px;
+  max-height: 200px;
+  overflow-y: auto;
+  background: #1E2430;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 11px;
+  line-height: 1.7;
+  display: none;
+}
+
+.pub-log:not(:empty) {
+  display: block;
+}
+
+.pub-line {
+  color: #B8C4D6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.pub-line.err {
+  color: #FF8A80;
+}
+/* ==================== СИНХРОНИЗАЦИЯ С СЕРВЕРОМ ==================== */
+
+.sync-state {
+  background: var(--grey-100);
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+
+.sync-line {
+  font-size: 12.5px;
+  color: var(--grey-700);
+  line-height: 1.9;
+}
+
+.sync-line b {
+  color: var(--grey-900);
+}
+
+.sync-line.muted {
+  color: var(--grey-500);
+  font-size: 11.5px;
+}
+
+.sync-line.new {
+  color: #004C97;
+  font-weight: 600;
+  background: #E8EEF7;
+  border-radius: 4px;
+  padding: 3px 9px;
+  margin: 6px 0;
+  display: inline-block;
+}
+
+.sync-line.err {
+  color: var(--red);
+}
+
+.sync-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 7px;
+  vertical-align: middle;
+}
+
+.sync-dot.ok {
+  background: var(--green);
+}

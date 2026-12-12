@@ -130,6 +130,12 @@
 
     saveTO: function (arr) { return write('to', arr); },
 
+    removeTO: function (id) {
+      var arr = Store.getTO().filter(function (r) { return r.id !== id; });
+      Store.saveTO(arr);
+      return true;
+    },
+
     /* ---------- привязка сканов ---------- */
     getBindings: function () { return read('bindings', []); },
 

@@ -9,7 +9,7 @@
       name: 'Admin',
       title: 'Администратор',
       cls: 'admin',
-      tabs: ['home', 'to', 'tojournal', 'docs', 'bind', 'notes', 'poverka', 'expiry', 'si', 'passwords'],
+      tabs: ['home', 'to', 'tojournal', 'docs', 'bind', 'notes', 'poverka', 'expiry', 'si', 'actpeople', 'outbox', 'passwords'],
       canRemoveNote: true,
       canQR: true
     },
@@ -17,7 +17,7 @@
       name: 'User',
       title: 'Приборист',
       cls: 'user',
-      tabs: ['home', 'to', 'tojournal', 'docs', 'bind', 'notes', 'si'],
+      tabs: ['home', 'to', 'tojournal', 'docs', 'bind', 'notes', 'si', 'actpeople', 'outbox'],
       canRemoveNote: true,
       canQR: false
     },

@@ -72,6 +72,7 @@
       { id: 'bind', name: 'Привязка сканов', desc: 'Связать загруженные сканы с ГРС' },
       { id: 'notes', name: 'Замечания', desc: 'Замечания по ГРС с фотографиями' },
       { id: 'si', name: 'СИ на ГРС', desc: 'Приборы по ГРС, карточки и QR-коды' },
+      { id: 'actpeople', name: 'Данные для актов', desc: 'Должности и ФИО для актов проверки' },
       { id: 'passwords', name: 'Пароли и доступы', desc: 'Управление паролями и правами доступа' }
     ];
 
@@ -84,29 +85,25 @@
         '</div>';
     }).join('');
 
-    // админу — ссылка на хранилище документов, где их можно менять
-    var adminDocs = '';
-    if (Auth.isAdmin()) {
-      adminDocs =
-        '<div class="card" id="adminDocsCard">' +
-        '<div class="card-head">' +
-        '<div class="card-title">База документов — локальная папка</div>' +
-        '<span class="tag tag-orange">только админ</span>' +
-        '</div><div class="card-body">' +
-        '<p style="font-size:12.5px;color:var(--grey-700);line-height:1.6;margin-bottom:16px">' +
-        'Выберите папку на компьютере — сайт создаст в ней структуру базы. ' +
-        'Дальше меняйте файлы прямо на диске: заменяйте, добавляйте, удаляйте. ' +
-        'Когда закончите — нажмите «Синхронизация», и всё уйдёт на сервер.' +
-        '</p>' +
-        '<div id="adminFolderState" style="margin-bottom:14px"></div>' +
-        '<div class="page-actions" style="margin-bottom:14px">' +
-        '<button class="btn btn-primary" id="btnPickFolder">Указать локальную папку</button>' +
-        '<button class="btn btn-accent" id="btnSync" disabled>Синхронизация с локальной папкой</button>' +
-        '<button class="btn btn-ghost" id="btnDownloadBase" disabled>Скачать базу в папку</button>' +
-        '</div>' +
-        '<div id="adminProgress"></div>' +
-        '</div></div>';
-    }
+    // синхронизация с сервером — видна всем
+    var syncCard =
+      '<div class="card" id="syncCard">' +
+      '<div class="card-head">' +
+      '<div class="card-title">Данные с сервера</div>' +
+      '<span class="tag tag-green">общие для всех</span>' +
+      '</div><div class="card-body">' +
+      '<p style="font-size:12.5px;color:var(--grey-700);line-height:1.6;' +
+      'margin-bottom:12px">' +
+      'ТО и замечания, сделанные на сайте в интернете или в приложении, ' +
+      'появляются здесь. Локальный сайт — основной.' +
+      '</p>' +
+      '<div id="syncState" class="sync-state">' +
+      '<div class="sync-line muted">Проверяю…</div></div>' +
+      '<div class="page-actions" style="margin-top:12px">' +
+      '<button class="btn btn-ghost btn-sm" id="syncGo">' +
+      'Проверить сервер</button>' +
+      '</div>' +
+      '</div></div>';
 
     return '<div class="page-head"><div>' +
       '<div class="page-title">БЕРЕЗАНСКОЕ ЛПУМГ</div>' +
@@ -125,7 +122,7 @@
       statCard('Актов', c.akty || 0) +
       '</div></div></div>' +
 
-      adminDocs +
+      syncCard +
 
       '<div class="card"><div class="card-head"><div class="card-title">РАЗДЕЛЫ</div>' +
       (role ? '<span class="role-badge ' + role.cls + '">' + esc(role.title) + '</span>' : '') +
@@ -161,6 +158,38 @@
   var fsHandle = null;
 
   V.afterHome = function () {
+
+    // синхронизация с сервером
+    var syncBtn = document.getElementById('syncGo');
+
+    function runSync() {
+      if (syncBtn) {
+        syncBtn.disabled = true;
+        syncBtn.textContent = 'Проверяю…';
+      }
+      App.pullRemote().then(function (res) {
+        App.renderSyncState(res);
+        if (syncBtn) {
+          syncBtn.disabled = false;
+          syncBtn.textContent = 'Проверить сервер';
+        }
+        if (res && res.ok && (res.newTo || res.newNotes)) {
+          App.toast('Новых записей: ' + ((res.newTo || 0) + (res.newNotes || 0)),
+                    'success');
+        }
+      });
+    }
+
+    if (syncBtn) syncBtn.addEventListener('click', runSync);
+
+    // авто-проверка при открытии
+    runSync();
+
+    // публикация (только админ)
+    if (Auth.isAdmin() && App.bindPublish) {
+      App.bindPublish();
+    }
+
     // карточка синхронизации — видна всем ролям
     var syncBox = document.getElementById('syncStatusBox');
     if (syncBox && typeof SyncBG !== 'undefined') {
@@ -172,224 +201,24 @@
       var verBox = document.querySelector('.ver-card');
       if (verBox && verBox.parentNode) AppVersion.bind(verBox.parentNode);
     }
-
-    if (!Auth.isAdmin()) return;
-
-    var pickBtn = document.getElementById('btnPickFolder');
-    var syncBtn = document.getElementById('btnSync');
-    var dlBtn = document.getElementById('btnDownloadBase');
-    var stateBox = document.getElementById('adminFolderState');
-    var progBox = document.getElementById('adminProgress');
-    var backupBtn = document.getElementById('btnBackup');
-    var backupListBtn = document.getElementById('btnBackupList');
-    var backupInfo = document.getElementById('backupInfo');
-
-    if (!pickBtn) return;
-
-    /* ---------- состояние папки ---------- */
-    function showState(text, tone) {
-      if (!stateBox) return;
-      var cls = tone === 'ok' ? 'tag-green' : tone === 'warn' ? 'tag-orange' : 'tag-grey';
-      stateBox.innerHTML = '<span class="tag ' + cls + '">' + esc(text) + '</span>';
-    }
-
-    function setEnabled(on) {
-      if (syncBtn) syncBtn.disabled = !on;
-      if (dlBtn) dlBtn.disabled = !on;
-    }
-
-    function progress(text, pct) {
-      if (!progBox) return;
-      if (!text) { progBox.innerHTML = ''; return; }
-      var bar = '';
-      if (typeof pct === 'number') {
-        bar = '<div style="margin-top:6px;height:6px;background:var(--grey-100);' +
-              'border-radius:3px;overflow:hidden">' +
-              '<div style="height:100%;width:' + Math.max(0, Math.min(100, pct)) +
-              '%;background:var(--accent);transition:width .2s"></div></div>';
-      }
-      progBox.innerHTML = '<div style="font-size:12px;color:var(--grey-700);margin-bottom:2px">' +
-        esc(text) + '</div>' + bar;
-    }
-
-    /* ---------- поддержка API ---------- */
-    if (!LocalFS.supported()) {
-      showState('Браузер не поддерживает выбор папки — откройте сайт в Chrome или Edge', 'warn');
-      pickBtn.disabled = true;
-      if (syncBtn) syncBtn.disabled = true;
-      if (dlBtn) dlBtn.disabled = true;
-    } else {
-      LocalFS.loadHandle().then(function (h) {
-        if (!h) { showState('Папка не выбрана', 'grey'); return; }
-        fsHandle = h;
-        showState('Папка: ' + LocalFS.folderName(h), 'ok');
-        setEnabled(true);
-      });
-    }
-
-    /* ---------- 1. выбрать папку ---------- */
-    pickBtn.addEventListener('click', function () {
-      progress('Выбор папки…');
-      LocalFS.pickFolder().then(function (h) {
-        fsHandle = h;
-        progress('Создаю структуру базы…');
-        return LocalFS.createStructure(h).then(function () { return h; });
-      }).then(function (h) {
-        showState('Папка: ' + LocalFS.folderName(h), 'ok');
-        setEnabled(true);
-        progress('');
-        App.toast('Папка создана: ' + LocalFS.folderName(h), 'success');
-      }).catch(function (e) {
-        progress('');
-        if (e && e.name === 'AbortError') { App.toast('Выбор папки отменён'); return; }
-        App.toast('Ошибка: ' + e.message, 'error');
-      });
-    });
-
-    /* ---------- 2. скачать базу в папку ---------- */
-    if (dlBtn) {
-      dlBtn.addEventListener('click', function () {
-        if (!fsHandle) return App.toast('Сначала выберите папку', 'error');
-        dlBtn.disabled = true;
-        progress('Загружаю список документов…');
-
-        DocSync.documents.list().then(function (docs) {
-          if (!docs.length) {
-            // сервер пуст — берём файлы из репозитория сайта
-            return downloadFromRepo();
-          }
-          return downloadFromServer(docs);
-        }).then(function (n) {
-          progress('');
-          dlBtn.disabled = false;
-          App.toast('Скачано файлов: ' + n, 'success');
-        }).catch(function (e) {
-          progress('');
-          dlBtn.disabled = false;
-          App.toast('Ошибка: ' + e.message, 'error');
-        });
-
-        function downloadFromServer(docs) {
-          var done = 0;
-          return docs.reduce(function (chain, d) {
-            return chain.then(function () {
-              var url = DocSync.documents.publicUrl(d.storage_path);
-              return fetch(url).then(function (r) {
-                if (!r.ok) throw new Error('HTTP ' + r.status);
-                return r.blob();
-              }).then(function (blob) {
-                return LocalFS.writeFile(fsHandle, d.path, blob);
-              }).then(function () {
-                done++;
-                progress('Скачивание ' + done + ' из ' + docs.length + ': ' + d.name,
-                         done * 100 / docs.length);
-              }).catch(function () { /* пропускаем сбойный файл */ });
-            });
-          }, Promise.resolve()).then(function () { return done; });
-        }
-
-        function downloadFromRepo() {
-          // список файлов из статической папки docs
-          var list = [];
-          DB.tkFiles.forEach(function (f) { list.push({ path: 'tk/' + f, url: 'docs/tk/' + encodeURIComponent(f) }); });
-          Object.keys(DB.instrFiles).forEach(function (k) {
-            var f = DB.instrFiles[k];
-            list.push({ path: 'instructions/' + f, url: 'docs/instructions/' + encodeURIComponent(f) });
-          });
-          list.push({ path: 'regulations/Регламенты по ГРС.xlsx',
-                      url: 'docs/regulations/' + encodeURIComponent('Регламенты по ГРС.xlsx') });
-          list.push({ path: 'regulations/ППР КИПиА на ГРС.xlsx',
-                      url: 'docs/regulations/' + encodeURIComponent('ППР КИПиА на ГРС.xlsx') });
-
-          var done = 0;
-          return list.reduce(function (chain, item) {
-            return chain.then(function () {
-              return fetch(item.url).then(function (r) {
-                if (!r.ok) throw new Error('нет файла');
-                return r.blob();
-              }).then(function (blob) {
-                return LocalFS.writeFile(fsHandle, item.path, blob);
-              }).then(function () {
-                done++;
-                progress('Скачивание ' + done + ' из ' + list.length, done * 100 / list.length);
-              }).catch(function () {});
-            });
-          }, Promise.resolve()).then(function () { return done; });
-        }
-      });
-    }
-
-    /* ---------- 3. синхронизация ---------- */
-    if (syncBtn) {
-      syncBtn.addEventListener('click', function () {
-        if (!fsHandle) return App.toast('Сначала выберите папку', 'error');
-
-        syncBtn.disabled = true;
-        progress('Проверяю доступ к папке…');
-
-        LocalFS.ensurePermission(fsHandle, true).then(function (ok) {
-          if (!ok) throw new Error('нет доступа к папке — выберите её заново');
-          progress('Читаю файлы из папки…');
-          return LocalFS.readAll(fsHandle, function (n, path) {
-            progress('Найдено файлов: ' + n + ' — ' + path);
-          });
-        }).then(function (files) {
-          if (!files.length) throw new Error('в папке нет файлов для синхронизации');
-          progress('Загружаю на сервер: 0 из ' + files.length, 0);
-
-          return DocSync.documents.sync(files, function (i, total, path, stage) {
-            progress(stage + ' ' + i + ' из ' + total + ': ' + path, i * 100 / total);
-          });
-        }).then(function (stats) {
-          progress('');
-          syncBtn.disabled = false;
-
-          var msg = 'Добавлено: ' + stats.added +
-                    ', обновлено: ' + stats.updated +
-                    ', без изменений: ' + stats.skipped +
-                    ', удалено: ' + stats.removed;
-          App.toast(msg, 'success');
-
-          if (stats.errors && stats.errors.length) {
-            progress('Ошибки (' + stats.errors.length + '): ' +
-                     stats.errors.slice(0, 3).join('; '));
-          }
-        }).catch(function (e) {
-          progress('');
-          syncBtn.disabled = false;
-          App.toast('Ошибка: ' + e.message, 'error');
-        });
-      });
-    }
-
-    /* ---------- 4. бэкап ---------- */
-    if (backupBtn) {
-      backupBtn.addEventListener('click', function () {
-        App.openBackupModal();
-      });
-    }
-
-    /* ---------- 5. история бэкапов ---------- */
-    if (backupListBtn) {
-      backupListBtn.addEventListener('click', function () {
-        App.openBackupList();
-      });
-    }
-
-    /* последний бэкап в подписи */
-    DocSync.backup.list().then(function (rows) {
-      if (rows && rows.length && backupInfo) {
-        var r = rows[0];
-        backupInfo.textContent = 'Последний бэкап: ' +
-          new Date(r.created_at).toLocaleString('ru-RU') +
-          ' · документов: ' + r.files_count;
-      }
-    }).catch(function () {});
   };
 
-  /* ============================================================
-     ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ
-     ============================================================ */
+  /* содержание работ по системе */
+  function defaultWorks(system) {
+    var s = String(system || '').toLowerCase();
+    if (s.indexOf('стм') >= 0 || s.indexOf('стг') >= 0 ||
+        s.indexOf('огс') >= 0 || s.indexOf('соу') >= 0 ||
+        s.indexOf('сгг') >= 0 || s.indexOf('сгоэс') >= 0) {
+      return 'Внешний осмотр, проверка работоспособности, ' +
+             'контроль срабатывания сигнализации';
+    }
+    if (s.indexOf('пожар') >= 0 || s.indexOf('итсо') >= 0) {
+      return 'Проверка работоспособности шлейфов, ' +
+             'контроль срабатывания извещателей';
+    }
+    return 'Проверка работоспособности системы автоматизации';
+  }
+
   V.to = function () {
     var html = pageHead('Техническое обслуживание', 'Учёт ТО по системам автоматизации ГРС');
 
@@ -408,9 +237,14 @@
       '<div class="form-group"><label class="form-label">Дата проведения</label>' +
       '<input type="date" class="input" id="toDate"></div>' +
       '<div class="form-group grow"><label class="form-label">Кто провёл</label>' +
-      '<input type="text" class="input" id="toWho" placeholder="Фамилия И.О."></div>' +
-      '<div class="form-group"><label class="form-label">Оператор смены</label>' +
-      '<input type="text" class="input" id="toOperator" placeholder="Фамилия И.О."></div>' +
+      toPeopleSelect('toWho', 'worker') + '</div>' +
+      '<div class="form-group grow"><label class="form-label">Оператор смены</label>' +
+      toPeopleSelect('toOperator', 'operator') + '</div>' +
+      '</div>' +
+      '<div class="form-row">' +
+      '<div class="form-group grow"><label class="form-label">' +
+      'ППЗ — кто проводил (для пожарной сигнализации)</label>' +
+      toPeopleSelect('toPPZ', 'ppz') + '</div>' +
       '</div>' +
       '<div class="form-row">' +
       '<div class="form-group grow"><label class="form-label">Примечание</label>' +
@@ -422,7 +256,6 @@
     html += '<div class="card"><div class="card-head"><div class="card-title">Последние записи</div>' +
       '<button class="btn btn-ghost btn-sm" data-goto="tojournal">Открыть журнал</button></div>' +
       '<div class="card-body tight"><div id="toRecent"></div></div></div>';
-
     return html;
   };
 
@@ -448,10 +281,47 @@
         return;
       }
 
+      // подгружаем график ТО для подсказок
+      if (typeof ToPhrase !== 'undefined') {
+        ToPhrase.ready().then(function () { refreshKinds(); });
+      }
+
+      // при смене даты вид ТО пересчитывается
+      var dateInput = document.getElementById('toDate');
+      if (dateInput) {
+        dateInput.addEventListener('change', refreshKinds);
+        dateInput.addEventListener('input', refreshKinds);
+      }
+
+      function refreshKinds() {
+        var month = new Date().getMonth() + 1;
+        var dt = document.getElementById('toDate');
+        if (dt && dt.value) {
+          var mm = /^(\d{4})-(\d{2})/.exec(dt.value);
+          if (mm) month = parseInt(mm[2], 10);
+        }
+
+        Array.prototype.slice.call(box.querySelectorAll('.to-kind')).forEach(function (el) {
+          var sys = el.getAttribute('data-sys');
+          if (typeof ToPhrase === 'undefined') { el.textContent = ''; return; }
+          var kinds = ToPhrase.toKindFor(g, sys, month);
+          var label = '—';
+          if (kinds && kinds.length) {
+            label = (ToPhrase.labelForReport)
+              ? ToPhrase.labelForReport(kinds)
+              : kinds.join(', ');
+          }
+          el.textContent = label;
+          el.className = 'to-kind' + ((kinds && kinds.length)
+            ? ' tag tag-green' : ' tag tag-grey');
+        });
+      }
+
       var rows = systems.map(function (s, i) {
         return '<tr>' +
           '<td class="chk"><input type="checkbox" class="to-chk" data-sys="' + esc(s.name) + '"></td>' +
           '<td>' + esc(s.name) + '</td>' +
+          '<td><span class="to-kind tag tag-grey" data-sys="' + esc(s.name) + '">…</span></td>' +
           '<td class="num">' + esc(s.tk) + '</td>' +
           '</tr>';
       }).join('');
@@ -459,7 +329,8 @@
       box.innerHTML = '<div class="card" style="margin-top:14px">' +
         '<div class="card-head"><div class="card-title">Системы автоматизации на этой ГРС</div></div>' +
         '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
-        '<thead><tr><th class="chk">Отметка</th><th>Система автоматизации</th><th class="num">Карт ТК</th></tr></thead>' +
+        '<thead><tr><th class="chk">Отметка</th><th>Система автоматизации</th>' +
+        '<th>Вид ТО (по графику)</th><th class="num">Карт ТК</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table></div></div></div>';
 
       formCard.style.display = 'block';
@@ -487,18 +358,47 @@
         submit.textContent = 'Сохранение…';
 
         Promise.all(checked.map(function (sys) {
+          // фраза по графику ТО и ППР
+          var autoNote = (typeof ToPhrase !== 'undefined')
+            ? ToPhrase.phrase(g, sys, date)
+            : ('ТОиППР "' + sys + '" выполнено');
+
+          // вид ТО по графику (ТО3, ТО4, ТО5, ТО6)
+          var kind = '';
+          if (typeof ToPhrase !== 'undefined' && ToPhrase.toKindFor) {
+            var ks = ToPhrase.toKindFor(g, sys, monthOf(date));
+            if (ks && ks.length) kind = ks.join(', ');
+          }
+
           return Api.to.add({
             grs: g,
             system: sys,
             date: date,
             who: who,
             operator: oper,
-            note: note
+            toKind: kind,
+            works: defaultWorks(sys),
+            conclusion: 'Система работоспособна',
+            note: note ? (autoNote + '. ' + note) : autoNote
           });
         })).then(function () {
           submit.disabled = false;
           submit.textContent = 'Провести ТО';
-          App.toast('ТО проведено: ' + checked.length + ' систем', 'success');
+
+          // доп.данные (вид ТО, работы, заключение) — в localStorage
+          App.saveToExtra(g, checked, date);
+
+          // ФИО для ППЗ
+          var ppzWho = document.getElementById('toPPZ')
+            ? document.getElementById('toPPZ').value : '';
+          App._ppzWho = ppzWho;
+
+          // автоматическая запись в формуляры и журналы
+          var extra = App.writeToJournals(g, checked, date, who, oper);
+
+          App.toast('ТО проведено: ' + checked.length + ' систем' +
+            (extra ? ' · записей в журналах: ' + extra : ''), 'success');
+
           renderToRecent();
         }).catch(function (e) {
           submit.disabled = false;
@@ -545,6 +445,8 @@
       'Напечатать отчёт о ТО</button>';
     if (Auth.isAdmin()) {
       actions += '<button class="btn btn-ghost" id="journalPrintActs">Акты проверки</button>';
+      actions += '<button class="btn btn-ghost" id="journalPdfActs">' +
+        'Печать актов в PDF</button>';
     }
 
     var html = pageHead('Журнал технического обслуживания',
@@ -592,20 +494,70 @@
       var box = document.getElementById('journalTable');
       if (!arr.length) { box.innerHTML = emptyState('Записей нет'); return; }
 
+      var isAdmin = Auth.isAdmin();
+
       var rows = arr.map(function (r, i) {
-        return '<tr><td class="num">' + (i + 1) + '</td>' +
+        var chk = isAdmin
+          ? '<td class="chk"><input type="checkbox" class="to-remove" ' +
+            'data-id="' + esc(r.id || '') + '" ' +
+            'data-grs="' + esc(r.grs) + '" ' +
+            'data-system="' + esc(r.system) + '" ' +
+            'data-date="' + esc(r.date) + '"></td>'
+          : '';
+
+        // вид ТО по графику
+        var kindLabel = '—';
+        if (r.toKind) {
+          if (typeof ToPhrase !== 'undefined' && ToPhrase.labelForReport) {
+            kindLabel = ToPhrase.labelForReport(
+              String(r.toKind).split(/[,\s]+/).filter(Boolean));
+          } else {
+            kindLabel = r.toKind;
+          }
+        } else if (typeof ToPhrase !== 'undefined' && ToPhrase.toKindFor) {
+          var ks = ToPhrase.toKindFor(r.grs, r.system, monthOf(r.date));
+          if (ks && ks.length) kindLabel = ToPhrase.labelForReport(ks);
+        }
+
+        return '<tr>' +
+          (isAdmin ? chk : '') +
+          '<td class="num">' + (i + 1) + '</td>' +
           '<td>' + esc(r.date) + '</td>' +
           '<td>' + esc(r.grs) + '</td>' +
           '<td>' + esc(r.system) + '</td>' +
+          '<td><span class="to-kind-tag">' + esc(kindLabel) + '</span></td>' +
           '<td>' + esc(r.who) + '</td>' +
           '<td>' + esc(r.operator) + '</td>' +
           '<td>' + esc(r.note) + '</td></tr>';
       }).join('');
 
       box.innerHTML = '<div class="table-wrap"><table class="data">' +
-        '<thead><tr><th class="num">№</th><th>Дата</th><th>ГРС</th><th>Система</th>' +
-        '<th>Кто провёл</th><th>Оператор</th><th>Примечание</th></tr></thead>' +
+        '<thead><tr>' +
+        (isAdmin ? '<th class="chk">Убрать</th>' : '') +
+        '<th class="num">№</th><th>Дата</th><th>ГРС</th><th>Система</th>' +
+        '<th>Вид ТО по графику</th>' +
+        '<th>Кто провёл</th><th>Оператор</th>' +
+        '<th>Содержание работ</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table></div>';
+
+      // обработчик «Убрать запись»
+      if (isAdmin) {
+        Array.prototype.slice.call(box.querySelectorAll('.to-remove')).forEach(function (c) {
+          c.addEventListener('change', function () {
+            if (!c.checked) return;
+            App.openRemoveToRecord({
+              id: c.getAttribute('data-id'),
+              grs: c.getAttribute('data-grs'),
+              system: c.getAttribute('data-system'),
+              date: c.getAttribute('data-date')
+            }, function () {
+              load();
+            }, function () {
+              c.checked = false;
+            });
+          });
+        });
+      }
     }
 
     function load() {
@@ -638,16 +590,24 @@
       });
     }
 
-    // печать актов проверки
+    // печать созданных актов в PDF
+    var pdfBtn = document.getElementById('journalPdfActs');
+    if (pdfBtn) {
+      pdfBtn.addEventListener('click', function () {
+        App.openPrintActsPdf();
+      });
+    }
+
+    // акты проверки — менеджер (просмотр, заполнение, печать)
     var actsBtn = document.getElementById('journalPrintActs');
     if (actsBtn) {
       actsBtn.addEventListener('click', function () {
         var g = sel.value;
-        var acts = g ? (DB.actsByGrs[g] || []) : [];
-        if (!acts.length) {
-          return App.toast(g ? 'Для этой ГРС актов нет' : 'Выберите ГРС', 'error');
+        if (!g) {
+          return App.toast('Выберите ГРС — акты привязаны к станции', 'error');
         }
-        App.openActsReport(g, acts);
+        var acts = DB.actsByGrs[g] || [];
+        App.openActsManager(g, acts);
       });
     }
 
@@ -871,6 +831,15 @@
       '<div id="journalsTable"><div class="empty">Загрузка…</div></div>' +
       '</div></div>';
 
+    /* ---------- последние акты проверки ---------- */
+    h += '<div class="card" id="actsCard">' +
+      '<div class="card-head">' +
+      '<div class="card-title">Акты проверки систем</div>' +
+      '<span class="tag tag-grey" id="actsCount"></span></div>' +
+      '<div class="card-body tight">' +
+      '<div id="actsTable"><div class="empty">Загрузка…</div></div>' +
+      '</div></div>';
+
     /* ---------- Word / Excel — только администратор ---------- */
     if (Auth.isAdmin()) {
       h += adminEditSection(g);
@@ -883,6 +852,9 @@
 
     bindAdminEditLinks(box);
     if (Auth.isAdmin()) bindDocActions(box, g);
+
+    // акты проверки систем
+    loadActsForGrs(g);
 
     // журналы и формуляры
     Journals.load().then(function () {
@@ -899,6 +871,75 @@
         });
       });
     });
+  }
+
+  /* акты проверки систем по ГРС */
+  function loadActsForGrs(grs) {
+    var box = document.getElementById('actsTable');
+    var cnt = document.getElementById('actsCount');
+    if (!box) return;
+
+    var MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
+                  'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+
+    var url = (typeof App !== 'undefined' && App.isLocalServer &&
+               App.isLocalServer()) ? '/api/list-acts' : 'created_acts.json';
+
+    fetch(url, { cache: 'no-cache' })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .catch(function () { return []; })
+      .then(function (list) {
+        var rows = (list || []).filter(function (x) {
+          return x.grs === grs;
+        });
+
+        if (!rows.length) {
+          box.innerHTML = '<div class="empty">Актов проверки для этой ГРС нет</div>';
+          if (cnt) cnt.textContent = '';
+          return;
+        }
+
+        rows.sort(function (a, b) {
+          if (a.year !== b.year) return b.year - a.year;
+          if (a.month !== b.month) return b.month - a.month;
+          return String(a.system).localeCompare(String(b.system), 'ru');
+        });
+
+        var html = '<div class="table-wrap"><table class="data">' +
+          '<thead><tr><th class="num">№</th><th>Система</th>' +
+          '<th>Месяц</th><th>Год</th><th>Акт</th></tr></thead><tbody>';
+
+        rows.forEach(function (x, i) {
+          var mon = MONTHS[x.month - 1] || '';
+
+          var u = 'created/' +
+            encodeURIComponent('Акты проверки по ГРС') + '/' +
+            encodeURIComponent(String(x.year)) + '/' +
+            encodeURIComponent(x.grs) + '/' +
+            encodeURIComponent(mon) + '/' +
+            encodeURIComponent(x.file);
+
+          var isPdf = /\.pdf$/i.test(x.file);
+
+          html += '<tr>' +
+            '<td class="num">' + (i + 1) + '</td>' +
+            '<td>' + esc(x.system) + '</td>' +
+            '<td>' + esc(mon) + '</td>' +
+            '<td>' + x.year + '</td>' +
+            '<td><a href="' + esc(u) + '" data-title="' +
+            esc(x.file) + '">' +
+            (isPdf ? 'Открыть PDF' : 'Открыть') + '</a></td>' +
+            '</tr>';
+        });
+
+        html += '</tbody></table></div>';
+        box.innerHTML = html;
+        if (cnt) cnt.textContent = rows.length + ' актов';
+
+        if (typeof DocView !== 'undefined' && DocView.bind) {
+          DocView.bind(box);
+        }
+      });
   }
 
   /* раздел редактирования Word/Excel — только админ */
@@ -1053,7 +1094,6 @@
       });
     });
   }
-
 
 
   function bindAdminEditLinks(box) {
@@ -1867,6 +1907,13 @@
     var printBtn = document.getElementById('siQRPrint');
     var selected = {};
 
+    // комментарии (место установки) из базы
+    if (typeof App !== 'undefined' && App.loadSiComments) {
+      App.loadSiComments().then(function () {
+        if (sel && sel.value) draw();
+      });
+    }
+
     function draw() {
       var g = sel.value;
       var q = (search.value || '').trim().toLowerCase();
@@ -1910,6 +1957,14 @@
           '<td>' + esc(p.name) + '</td>' +
           '<td class="mono">' + esc(p.serial) + '</td>' +
           '<td>' + esc(p.type) + '</td>' +
+          '<td>' + (function () {
+            var cm = (typeof App !== 'undefined' && App.siCommentOf)
+              ? App.siCommentOf(p.serial, p.name) : null;
+            if (!cm || !cm.comment) {
+              return '<span style="color:var(--grey-400)">—</span>';
+            }
+            return esc(cm.comment);
+          })() + '</td>' +
           '<td class="mono">' + esc(p.gosreestr) + '</td>' +
           '<td>' + esc(p.date) + '</td>' +
           '<td><span class="tag ' + vs.cls + '">' + esc(p.valid || '—') + '</span></td>' +
@@ -1923,7 +1978,8 @@
 
       var head = '<tr>' + (canQR ? '<th class="chk"></th>' : '') +
         '<th class="num">№</th><th>Наименование СИ</th><th>Зав. №</th>' +
-        '<th>Тип СИ</th><th>Госреестр</th><th>Дата поверки</th><th>Действительна до</th>' +
+        '<th>Тип СИ</th><th>Место установки</th>' +
+        '<th>Госреестр</th><th>Дата поверки</th><th>Действительна до</th>' +
         '<th>Свидетельство</th><th>ФГИС Аршин</th>' +
         (canQR ? '<th>QR</th>' : '') + '</tr>';
 
@@ -2145,9 +2201,285 @@
   /* ============================================================
      ПАРОЛИ (Admin)
      ============================================================ */
+  /* варианты ГРС для выпадающего списка */
+  function grsOptionsFor(selected) {
+    var list = (typeof DB !== 'undefined' && DB.grs) ? DB.grs : [];
+    return list.map(function (g) {
+      return '<option value="' + esc(g) + '"' +
+        (g === selected ? ' selected' : '') + '>' + esc(g) + '</option>';
+    }).join('');
+  }
+
+  /* ============================================================
+     ДАННЫЕ ДЛЯ АКТОВ
+     ============================================================ */
+  V.actpeople = function () {
+    if (!Auth.isAdmin()) {
+      return pageHead('Данные для актов', '') +
+        emptyState('Доступ только для администратора');
+    }
+
+    var data = ActPeople.all();
+
+    var blocks = ActPeople.ROLES.map(function (r) {
+      var people = data[r.id] || [];
+
+      var rows = people.length
+        ? people.map(function (p, i) {
+            return '<div class="ap-person" data-role="' + esc(r.id) +
+              '" data-id="' + esc(p.id) + '">' +
+              '<div class="ap-main-col">' +
+              (i === 0
+                ? '<span class="ap-star" title="Основной">★</span>'
+                : '<button class="ap-make-main" data-role="' + esc(r.id) +
+                  '" data-id="' + esc(p.id) +
+                  '" title="Сделать основным">☆</button>') +
+              '</div>' +
+              '<input type="text" class="input ap-pos" data-role="' + esc(r.id) +
+              '" data-id="' + esc(p.id) + '" value="' + esc(p.pos) +
+              '" placeholder="должность">' +
+              '<input type="text" class="input ap-fio" data-role="' + esc(r.id) +
+              '" data-id="' + esc(p.id) + '" value="' + esc(p.fio) +
+              '" placeholder="Фамилия И.О.">' +
+              (r.grs
+                ? '<select class="select ap-grs" data-role="' + esc(r.id) +
+                  '" data-id="' + esc(p.id) + '">' +
+                  '<option value="">— все ГРС —</option>' +
+                  grsOptionsFor(p.grs) +
+                  '</select>'
+                : '') +
+              '<button class="ap-remove" data-role="' + esc(r.id) +
+              '" data-id="' + esc(p.id) + '" title="Удалить">×</button>' +
+              '</div>';
+          }).join('')
+        : '<div class="ap-empty">Пока никого нет — нажмите «Добавить»</div>';
+
+      return '<div class="ap-card">' +
+        '<div class="ap-head">' +
+        '<div>' +
+        '<div class="ap-name">' + esc(r.name) +
+        (people.length ? ' <span class="ap-cnt">' + people.length + '</span>' : '') +
+        '</div>' +
+        '<div class="ap-hint">' + esc(r.hint) + '</div>' +
+        '</div>' +
+        '<button class="btn btn-sm btn-primary ap-add" data-role="' +
+        esc(r.id) + '">+ Добавить</button>' +
+        '</div>' +
+
+        '<div class="ap-people">' + rows + '</div>' +
+
+        (people.length > 1
+          ? '<div class="ap-note">★ — основной, подставляется в акт ' +
+            'автоматически. Нажмите ☆, чтобы выбрать другого.</div>'
+          : '') +
+        '</div>';
+    }).join('');
+
+    var ready = ActPeople.isReady();
+
+    var html = pageHead('Данные для актов',
+      'Должности и ФИО подставляются при составлении актов проверки');
+
+    html += '<div class="card"><div class="card-body">' +
+      '<div class="fgis-intro">' +
+      'Для каждой роли можно добавить <strong>несколько человек</strong>. ' +
+      'Первый в списке (★) подставляется в акт автоматически — ' +
+      'при заполнении акта можно выбрать другого.' +
+      '</div>' +
+
+      (!ready
+        ? '<div class="ap-warn">Не заполнены обязательные: ' +
+          '«Ответственный» и «Исполнитель работ» — без них нельзя создать акт.' +
+          '</div>'
+        : '<div class="ap-ok">Всё готово к созданию актов</div>') +
+
+      '<div class="ap-list">' + blocks + '</div>' +
+      '</div></div>';
+
+    return html;
+  };
+
+  V.afterActpeople = function () {
+    if (!Auth.isAdmin()) return;
+
+    // изменение полей
+    Array.prototype.slice.call(document.querySelectorAll('.ap-pos, .ap-fio'))
+      .forEach(function (inp) {
+        inp.addEventListener('change', function () {
+          var role = inp.getAttribute('data-role');
+          var id = inp.getAttribute('data-id');
+          var pos = document.querySelector(
+            '.ap-pos[data-role="' + role + '"][data-id="' + id + '"]');
+          var fio = document.querySelector(
+            '.ap-fio[data-role="' + role + '"][data-id="' + id + '"]');
+          ActPeople.update(role, id, pos ? pos.value : '', fio ? fio.value : '');
+        });
+        inp.addEventListener('blur', function () {
+          inp.dispatchEvent(new Event('change'));
+        });
+      });
+
+    // выпадающий список ГРС у оператора
+    Array.prototype.slice.call(document.querySelectorAll('.ap-grs'))
+      .forEach(function (sel) {
+        sel.addEventListener('change', function () {
+          var role = sel.getAttribute('data-role');
+          var id = sel.getAttribute('data-id');
+          var pos = document.querySelector(
+            '.ap-pos[data-role="' + role + '"][data-id="' + id + '"]');
+          var fio = document.querySelector(
+            '.ap-fio[data-role="' + role + '"][data-id="' + id + '"]');
+          ActPeople.update(role, id, pos ? pos.value : '',
+                           fio ? fio.value : '', sel.value);
+          App.toast(sel.value ? ('Привязан к ' + sel.value) : 'Все ГРС',
+                    'success');
+        });
+      });
+
+    // добавить
+    Array.prototype.slice.call(document.querySelectorAll('.ap-add'))
+      .forEach(function (b) {
+        b.addEventListener('click', function () {
+          ActPeople.add(b.getAttribute('data-role'), '', '');
+          App.render();
+          App.toast('Добавлено — впишите должность и ФИО', 'success');
+        });
+      });
+
+    // удалить
+    Array.prototype.slice.call(document.querySelectorAll('.ap-remove'))
+      .forEach(function (b) {
+        b.addEventListener('click', function () {
+          var role = b.getAttribute('data-role');
+          var id = b.getAttribute('data-id');
+          if (!confirm('Удалить этого человека из списка?')) return;
+          ActPeople.remove(role, id);
+          App.render();
+          App.toast('Удалено', 'success');
+        });
+      });
+
+    // сделать основным
+    Array.prototype.slice.call(document.querySelectorAll('.ap-make-main'))
+      .forEach(function (b) {
+        b.addEventListener('click', function () {
+          ActPeople.makeMain(b.getAttribute('data-role'), b.getAttribute('data-id'));
+          App.render();
+          App.toast('Выбран основным', 'success');
+        });
+      });
+  };
+
+  /* ============================================================
+     ДАННЫЕ НА ОТПРАВКУ
+     ============================================================ */
+  V.outbox = function () {
+    var list = (typeof Offline !== 'undefined') ? Offline.list() : [];
+    var online = (typeof Offline !== 'undefined') ? Offline.isOnline() : true;
+
+    var actions = '<button class="btn btn-primary" id="obFlush"' +
+      (list.length ? '' : ' disabled') + '>Отправить все</button>' +
+      (list.length
+        ? '<button class="btn btn-ghost" id="obClear">Очистить</button>'
+        : '');
+
+    var html = pageHead('Данные на отправку',
+      'Записи, которые не удалось отправить на сервер', actions);
+
+    html += '<div class="card"><div class="card-body">' +
+      '<div class="ob-status ' + (online ? 'on' : 'off') + '">' +
+      (online
+        ? 'Связь есть — записи отправляются автоматически'
+        : 'Нет связи — записи сохранены и уйдут, когда появится интернет') +
+      '</div></div></div>';
+
+    if (!list.length) {
+      html += '<div class="card"><div class="card-body">' +
+        emptyState('Все данные отправлены') + '</div></div>';
+      return html;
+    }
+
+    html += '<div class="card"><div class="card-head">' +
+      '<div class="card-title">В очереди: ' + list.length + '</div>' +
+      '</div><div class="card-body tight">' +
+      '<div class="table-wrap"><table class="data"><thead><tr>' +
+      '<th class="num">№</th><th>Дата</th><th>Тип</th><th>Содержание</th>' +
+      '<th>Попыток</th><th>Действие</th>' +
+      '</tr></thead><tbody>';
+
+    list.forEach(function (x, i) {
+      var d = new Date(x.created);
+      var dateStr = d.toLocaleDateString('ru-RU') + ' ' +
+        d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+      var typeLabel = x.type === 'note' ? 'Замечание'
+        : (x.type === 'to' ? 'ТО' : 'Запись');
+
+      var content = '';
+      if (x.payload) {
+        content = x.payload.text || x.payload.note ||
+          (x.payload.grs ? 'ГРС ' + x.payload.grs : '') || '';
+      }
+
+      html += '<tr>' +
+        '<td class="num">' + (i + 1) + '</td>' +
+        '<td>' + esc(dateStr) + '</td>' +
+        '<td>' + esc(typeLabel) + '</td>' +
+        '<td>' + esc(String(content).slice(0, 90)) + '</td>' +
+        '<td>' + (x.tries || 0) + '</td>' +
+        '<td><button class="btn btn-xs btn-ghost ob-del" data-id="' +
+        esc(x.id) + '">Удалить</button></td>' +
+        '</tr>';
+    });
+
+    html += '</tbody></table></div></div></div>';
+
+    return html;
+  };
+
+  V.afterOutbox = function () {
+    var flushBtn = document.getElementById('obFlush');
+    var clearBtn = document.getElementById('obClear');
+
+    if (flushBtn) {
+      flushBtn.addEventListener('click', function () {
+        if (typeof Offline === 'undefined') return;
+        flushBtn.disabled = true;
+        flushBtn.textContent = 'Отправляю…';
+
+        Offline.flush().then(function (r) {
+          if (r.sent > 0) {
+            App.toast('Отправлено: ' + r.sent, 'success');
+          }
+          if (r.left > 0) {
+            App.toast('Осталось: ' + r.left, 'error');
+          }
+          App.render();
+        });
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        if (!confirm('Очистить очередь? Записи будут потеряны.')) return;
+        Offline.clear();
+        App.toast('Очередь очищена', 'success');
+        App.render();
+      });
+    }
+
+    Array.prototype.slice.call(document.querySelectorAll('.ob-del'))
+      .forEach(function (b) {
+        b.addEventListener('click', function () {
+          Offline.remove(b.getAttribute('data-id'));
+          App.render();
+        });
+      });
+  };
+
   V.passwords = function () {
     if (!Auth.isAdmin()) {
-      return pageHead('Пароли и доступы', '') + emptyState('Доступ только для администратора');
+      return pageHead('Безопасность', '') + emptyState('Доступ только для администратора');
     }
 
     var pw = Store.getPasswords();
@@ -2167,7 +2499,7 @@
         '</tr>';
     }).join('');
 
-    var html = pageHead('Пароли и доступы', 'Изменение паролей ролей');
+    var html = pageHead('Безопасность', 'Пароли, публикация, база документов и версия');
 
     html += '<div class="card"><div class="card-body tight">' +
       '<div class="table-wrap"><table class="data">' +
@@ -2213,6 +2545,71 @@
       '<div id="sbStatus" style="margin-top:10px;font-size:12px"></div>' +
       '</div></div>';
 
+    // админу — публикация на интернет-сайт и в приложение
+    var publishCard = '';
+    if (Auth.isAdmin()) {
+      publishCard =
+        '<div class="card" id="publishCard">' +
+        '<div class="card-head">' +
+        '<div class="card-title">Публикация</div>' +
+        '<span class="tag tag-orange">только админ</span>' +
+        '</div><div class="card-body">' +
+        '<p style="font-size:12.5px;color:var(--grey-700);line-height:1.6;' +
+        'margin-bottom:14px">' +
+        'Отправить все изменения из <b>локального сайта</b> на сайт ' +
+        '<b>в интернете</b> и собрать <b>новую версию приложения</b>.' +
+        '</p>' +
+        '<div class="form-row" style="margin-bottom:12px">' +
+        '<div class="form-group grow">' +
+        '<label class="form-label">Что изменилось</label>' +
+        '<input type="text" class="input" id="pubNotes" ' +
+        'placeholder="Например: новая вкладка «Данные на отправку»"></div>' +
+        '</div>' +
+        '<div class="pub-ver" id="pubVer"></div>' +
+        '<div class="page-actions">' +
+        '<button class="btn btn-primary" id="pubGo">' +
+        'Отправить на сайт и в приложение</button>' +
+        '<button class="btn btn-ghost" id="pubGoWeb">' +
+        'Только на сайт</button>' +
+        '</div>' +
+        '<div id="pubLog" class="pub-log"></div>' +
+        '</div></div>';
+    }
+    // админу — ссылка на хранилище документов, где их можно менять
+    var adminDocs = '';
+    if (Auth.isAdmin()) {
+      adminDocs =
+        '<div class="card" id="adminDocsCard">' +
+        '<div class="card-head">' +
+        '<div class="card-title">База документов — локальная папка</div>' +
+        '<span class="tag tag-orange">только админ</span>' +
+        '</div><div class="card-body">' +
+        '<p style="font-size:12.5px;color:var(--grey-700);line-height:1.6;margin-bottom:16px">' +
+        'Выберите папку на компьютере — сайт создаст в ней структуру базы. ' +
+        'Дальше меняйте файлы прямо на диске: заменяйте, добавляйте, удаляйте. ' +
+        'Когда закончите — нажмите «Синхронизация», и всё уйдёт на сервер.' +
+        '</p>' +
+        '<div id="adminFolderState" style="margin-bottom:14px"></div>' +
+        '<div class="page-actions" style="margin-bottom:14px">' +
+        '<button class="btn btn-primary" id="btnPickFolder">Указать локальную папку</button>' +
+        '<button class="btn btn-accent" id="btnSync" disabled>Синхронизация с локальной папкой</button>' +
+        '<button class="btn btn-ghost" id="btnDownloadBase" disabled>Скачать базу в папку</button>' +
+        '</div>' +
+        '<div id="adminProgress"></div>' +
+        '</div></div>';
+    }
+
+    // публикация и база документов
+    html += publishCard + adminDocs;
+
+    // версия приложения
+    html += '<div class="card" id="verCard"><div class="card-head">' +
+      '<div class="card-title">Версия приложения</div>' +
+      '<span class="tag tag-green">обновление</span></div>' +
+      '<div class="card-body">' +
+      AppVersion.cardHtml() +
+      '</div></div>';
+
     // Бэкап сайта
     html += '<div class="card"><div class="card-head">' +
       '<div class="card-title">Бэкап сайта</div>' +
@@ -2238,6 +2635,7 @@
   };
 
   V.afterPasswords = function () {
+
     var save = document.getElementById('pwdSave');
     if (save) {
       save.addEventListener('click', function () {
@@ -2346,6 +2744,258 @@
         info.textContent = '';
       });
     }
+
+    // публикация
+    if (Auth.isAdmin() && App.bindPublish) {
+      App.bindPublish();
+    }
+
+    // версия приложения
+    if (typeof AppVersion !== 'undefined' && AppVersion.bind) {
+      AppVersion.bind(document.getElementById('verCard'));
+    }
+
+    // база документов
+    var pickBtn = document.getElementById('btnPickFolder');
+    var syncBtn = document.getElementById('btnSync');
+    var dlBtn = document.getElementById('btnDownloadBase');
+    var stateBox = document.getElementById('adminFolderState');
+    var progBox = document.getElementById('adminProgress');
+    var backupBtn = document.getElementById('btnBackup');
+    var backupListBtn = document.getElementById('btnBackupList');
+    var backupInfo = document.getElementById('backupInfo');
+
+    if (!pickBtn) return;
+
+    /* ---------- состояние папки ---------- */
+    function showState(text, tone) {
+      if (!stateBox) return;
+      var cls = tone === 'ok' ? 'tag-green' : tone === 'warn' ? 'tag-orange' : 'tag-grey';
+      stateBox.innerHTML = '<span class="tag ' + cls + '">' + esc(text) + '</span>';
+    }
+
+    function setEnabled(on) {
+      if (syncBtn) syncBtn.disabled = !on;
+      if (dlBtn) dlBtn.disabled = !on;
+    }
+
+    function progress(text, pct) {
+      if (!progBox) return;
+      if (!text) { progBox.innerHTML = ''; return; }
+      var bar = '';
+      if (typeof pct === 'number') {
+        bar = '<div style="margin-top:6px;height:6px;background:var(--grey-100);' +
+              'border-radius:3px;overflow:hidden">' +
+              '<div style="height:100%;width:' + Math.max(0, Math.min(100, pct)) +
+              '%;background:var(--accent);transition:width .2s"></div></div>';
+      }
+      progBox.innerHTML = '<div style="font-size:12px;color:var(--grey-700);margin-bottom:2px">' +
+        esc(text) + '</div>' + bar;
+    }
+
+    /* ---------- поддержка API ---------- */
+    if (!LocalFS.supported()) {
+      showState('Браузер не поддерживает выбор папки — откройте сайт в Chrome или Edge', 'warn');
+      pickBtn.disabled = true;
+      if (syncBtn) syncBtn.disabled = true;
+      if (dlBtn) dlBtn.disabled = true;
+    } else {
+      LocalFS.loadHandle().then(function (h) {
+        if (!h) { showState('Папка не выбрана', 'grey'); return; }
+        fsHandle = h;
+        showState('Папка: ' + LocalFS.folderName(h), 'ok');
+        setEnabled(true);
+      });
+    }
+
+    /* ---------- 1. выбрать папку ---------- */
+    pickBtn.addEventListener('click', function () {
+      progress('Выбор папки…');
+      LocalFS.pickFolder().then(function (h) {
+        fsHandle = h;
+        progress('Создаю структуру базы…');
+        return LocalFS.createStructure(h).then(function () { return h; });
+      }).then(function (h) {
+        showState('Папка: ' + LocalFS.folderName(h), 'ok');
+        setEnabled(true);
+        progress('');
+        App.toast('Папка создана: ' + LocalFS.folderName(h), 'success');
+      }).catch(function (e) {
+        progress('');
+        if (e && e.name === 'AbortError') { App.toast('Выбор папки отменён'); return; }
+        App.toast('Ошибка: ' + e.message, 'error');
+      });
+    });
+
+    /* ---------- 2. скачать базу в папку ---------- */
+    if (dlBtn) {
+      dlBtn.addEventListener('click', function () {
+        if (!fsHandle) return App.toast('Сначала выберите папку', 'error');
+        dlBtn.disabled = true;
+        progress('Загружаю список документов…');
+
+        DocSync.documents.list().then(function (docs) {
+          if (!docs.length) {
+            // сервер пуст — берём файлы из репозитория сайта
+            return downloadFromRepo();
+          }
+          return downloadFromServer(docs);
+        }).then(function (n) {
+          progress('');
+          dlBtn.disabled = false;
+          App.toast('Скачано файлов: ' + n, 'success');
+        }).catch(function (e) {
+          progress('');
+          dlBtn.disabled = false;
+          App.toast('Ошибка: ' + e.message, 'error');
+        });
+
+        function downloadFromServer(docs) {
+          var done = 0;
+          return docs.reduce(function (chain, d) {
+            return chain.then(function () {
+              var url = DocSync.documents.publicUrl(d.storage_path);
+              return fetch(url).then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.blob();
+              }).then(function (blob) {
+                return LocalFS.writeFile(fsHandle, d.path, blob);
+              }).then(function () {
+                done++;
+                progress('Скачивание ' + done + ' из ' + docs.length + ': ' + d.name,
+                         done * 100 / docs.length);
+              }).catch(function () { /* пропускаем сбойный файл */ });
+            });
+          }, Promise.resolve()).then(function () { return done; });
+        }
+
+        function downloadFromRepo() {
+          // список файлов из статической папки docs
+          var list = [];
+          DB.tkFiles.forEach(function (f) { list.push({ path: 'tk/' + f, url: 'docs/tk/' + encodeURIComponent(f) }); });
+          Object.keys(DB.instrFiles).forEach(function (k) {
+            var f = DB.instrFiles[k];
+            list.push({ path: 'instructions/' + f, url: 'docs/instructions/' + encodeURIComponent(f) });
+          });
+          list.push({ path: 'regulations/Регламенты по ГРС.xlsx',
+                      url: 'docs/regulations/' + encodeURIComponent('Регламенты по ГРС.xlsx') });
+          list.push({ path: 'regulations/ППР КИПиА на ГРС.xlsx',
+                      url: 'docs/regulations/' + encodeURIComponent('ППР КИПиА на ГРС.xlsx') });
+
+          var done = 0;
+          return list.reduce(function (chain, item) {
+            return chain.then(function () {
+              return fetch(item.url).then(function (r) {
+                if (!r.ok) throw new Error('нет файла');
+                return r.blob();
+              }).then(function (blob) {
+                return LocalFS.writeFile(fsHandle, item.path, blob);
+              }).then(function () {
+                done++;
+                progress('Скачивание ' + done + ' из ' + list.length, done * 100 / list.length);
+              }).catch(function () {});
+            });
+          }, Promise.resolve()).then(function () { return done; });
+        }
+      });
+    }
+
+    /* ---------- 3. синхронизация ---------- */
+    if (syncBtn) {
+      syncBtn.addEventListener('click', function () {
+        if (!fsHandle) return App.toast('Сначала выберите папку', 'error');
+
+        syncBtn.disabled = true;
+        progress('Проверяю доступ к папке…');
+
+        LocalFS.ensurePermission(fsHandle, true).then(function (ok) {
+          if (!ok) throw new Error('нет доступа к папке — выберите её заново');
+          progress('Читаю файлы из папки…');
+          return LocalFS.readAll(fsHandle, function (n, path) {
+            progress('Найдено файлов: ' + n + ' — ' + path);
+          });
+        }).then(function (files) {
+          if (!files.length) throw new Error('в папке нет файлов для синхронизации');
+          progress('Загружаю на сервер: 0 из ' + files.length, 0);
+
+          return DocSync.documents.sync(files, function (i, total, path, stage) {
+            progress(stage + ' ' + i + ' из ' + total + ': ' + path, i * 100 / total);
+          });
+        }).then(function (stats) {
+          progress('');
+          syncBtn.disabled = false;
+
+          var msg = 'Добавлено: ' + stats.added +
+                    ', обновлено: ' + stats.updated +
+                    ', без изменений: ' + stats.skipped +
+                    ', удалено: ' + stats.removed;
+          App.toast(msg, 'success');
+
+          if (stats.errors && stats.errors.length) {
+            progress('Ошибки (' + stats.errors.length + '): ' +
+                     stats.errors.slice(0, 3).join('; '));
+          }
+        }).catch(function (e) {
+          progress('');
+          syncBtn.disabled = false;
+          App.toast('Ошибка: ' + e.message, 'error');
+        });
+      });
+    }
+
+    /* ---------- 4. бэкап ---------- */
+    if (backupBtn) {
+      backupBtn.addEventListener('click', function () {
+        App.openBackupModal();
+      });
+    }
+
+    /* ---------- 5. история бэкапов ---------- */
+    if (backupListBtn) {
+      backupListBtn.addEventListener('click', function () {
+        App.openBackupList();
+      });
+    }
+
+    /* последний бэкап в подписи */
+    DocSync.backup.list().then(function (rows) {
+      if (rows && rows.length && backupInfo) {
+        var r = rows[0];
+        backupInfo.textContent = 'Последний бэкап: ' +
+          new Date(r.created_at).toLocaleString('ru-RU') +
+          ' · документов: ' + r.files_count;
+      }
+    }).catch(function () {});
+  };
+
+  /* ============================================================
+     ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ
+     ============================================================ */
+  /* выпадающий список из «Данных для актов» */
+  function toPeopleSelect(id, roleId) {
+    var opts = (typeof ActPeople !== 'undefined')
+      ? ActPeople.options(roleId) : [];
+
+    if (!opts.length) {
+      return '<input type="text" class="input" id="' + id +
+        '" placeholder="Фамилия И.О.">';
+    }
+
+    return '<select class="select" id="' + id + '">' +
+      opts.map(function (o, i) {
+        return '<option value="' + esc(o.value) + '"' +
+          (i === 0 ? ' selected' : '') + '>' + esc(o.label) + '</option>';
+      }).join('') + '</select>';
+  }
+
+  /* месяц из даты */
+  function monthOf(d) {
+    if (!d) return new Date().getMonth() + 1;
+    var m = /^(\d{4})-(\d{2})/.exec(String(d));
+    if (m) return parseInt(m[2], 10);
+    m = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(String(d));
+    if (m) return parseInt(m[2], 10);
+    return new Date().getMonth() + 1;
   };
 
   global.Views = V;

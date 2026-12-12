@@ -246,6 +246,20 @@
   /* ============================================================
      ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ
      ============================================================ */
+  /* доп.данные ТО, которых нет в БД — в localStorage */
+  function toExtraKey(r) {
+    return [r.grs, r.system, r.work_date].join('|');
+  }
+
+  function extra(r) {
+    try {
+      var raw = localStorage.getItem('grs_to_extra');
+      if (!raw) return null;
+      var map = JSON.parse(raw);
+      return map[toExtraKey(r)] || null;
+    } catch (e) { return null; }
+  }
+
   var TO = {
     list: function () {
       if (!configured()) return Promise.resolve(Store.getTO());
@@ -260,6 +274,9 @@
               who: r.who,
               operator: r.operator,
               note: r.note,
+              toKind: (extra(r) || {}).toKind || '',
+              works: (extra(r) || {}).works || '',
+              conclusion: (extra(r) || {}).conclusion || '',
               created: r.created_at
             };
           });
@@ -279,6 +296,14 @@
           note: rec.note || null
         })
       }).then(function (rows) { return rows && rows[0]; });
+    },
+
+    remove: function (id) {
+      if (!configured()) return Promise.resolve(Store.removeTO(id));
+      if (!id) return Promise.reject(new Error('нет идентификатора записи'));
+      return api('/rest/v1/to_records?id=eq.' + encodeURIComponent(id), {
+        method: 'DELETE'
+      }).then(function () { return true; });
     }
   };
 

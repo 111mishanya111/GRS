@@ -98,7 +98,7 @@
 
     pdfTitle = title;
     pdfPage = 1;
-    pdfScale = 1.0;
+    pdfScale = 1.0;   // 1.0 = вписать по ширине
 
     openShell(title,
       '<div class="dv-center"><div class="dv-spinner"></div>' +
@@ -123,10 +123,20 @@
           if (pdfDoc && pdfPage < pdfDoc.numPages) { pdfPage++; renderPage(); }
         });
         document.getElementById('dvZoomOut').addEventListener('click', function () {
-          pdfScale = Math.max(0.4, pdfScale - 0.2); renderPage();
+          pdfScale = Math.max(0.5, pdfScale - 0.25); renderPage();
         });
         document.getElementById('dvZoomIn').addEventListener('click', function () {
-          pdfScale = Math.min(3.0, pdfScale + 0.2); renderPage();
+          pdfScale = Math.min(6.0, pdfScale + 0.25); renderPage();
+        });
+      }
+
+      // двойной тап/клик по странице — увеличить в 2 раза
+      var body = document.getElementById('dvBody');
+      if (body) {
+        body.addEventListener('dblclick', function (ev) {
+          if (ev.target.tagName !== 'CANVAS') return;
+          pdfScale = pdfScale >= 2 ? 1 : Math.min(6, pdfScale * 2);
+          renderPage();
         });
       }
 
@@ -145,25 +155,44 @@
     body.innerHTML = '<div class="dv-center"><div class="dv-spinner"></div></div>';
 
     pdfDoc.getPage(pdfPage).then(function (page) {
-      var viewport = page.getViewport({ scale: pdfScale });
+      // плотность пикселей телефона — для резкости текста
+      var dpr = Math.min(window.devicePixelRatio || 1, 3);
 
-      // ограничиваем ширину экрана
-      var maxW = Math.min(body.clientWidth || 800, 1000) - 24;
-      if (viewport.width > maxW) {
-        var k = maxW / viewport.width;
-        viewport = page.getViewport({ scale: pdfScale * k });
-      }
+      // базовый масштаб: вписываем по ширине
+      var base = page.getViewport({ scale: 1 });
+      var maxW = Math.max(320, (body.clientWidth || 800) - 20);
+      var fitScale = maxW / base.width;
+
+      // итоговый масштаб = вписывание * пользовательский зум
+      var scale = fitScale * pdfScale;
+
+      // рисуем в dpr раз крупнее, показываем в CSS-размере
+      var viewport = page.getViewport({ scale: scale });
+      var cssW = Math.floor(viewport.width);
+      var cssH = Math.floor(viewport.height);
 
       var canvas = document.createElement('canvas');
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
+      canvas.width = Math.floor(cssW * dpr);
+      canvas.height = Math.floor(cssH * dpr);
+      canvas.style.width = cssW + 'px';
+      canvas.style.height = cssH + 'px';
       canvas.className = 'dv-canvas';
 
-      var ctx = canvas.getContext('2d');
+      var ctx = canvas.getContext('2d', { alpha: false });
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // масштабируем контекст под dpr
+      var renderViewport = page.getViewport({ scale: scale * dpr });
+
       body.innerHTML = '';
       body.appendChild(canvas);
 
-      page.render({ canvasContext: ctx, viewport: viewport }).promise.then(function () {
+      page.render({
+        canvasContext: ctx,
+        viewport: renderViewport,
+        intent: 'display'
+      }).promise.then(function () {
         var p = document.getElementById('dvPage');
         if (p) p.textContent = pdfPage + ' / ' + pdfDoc.numPages;
       });
@@ -178,23 +207,65 @@
       '<div class="dv-center"><div class="dv-spinner"></div>' +
       '<div class="dv-hint">Открываю документ…</div></div>');
 
-    if (typeof mammoth === 'undefined') {
-      return showError(title, 'Просмотр Word недоступен');
-    }
+    var body = document.getElementById('dvBody');
 
     fetch(url).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.arrayBuffer();
-    }).then(function (buf) {
-      return mammoth.convertToHtml({ arrayBuffer: buf });
-    }).then(function (res) {
-      var body = document.getElementById('dvBody');
-      if (body) {
-        body.innerHTML = '<div class="dv-docx">' + res.value + '</div>';
+      return r.blob();
+    }).then(function (blob) {
+      // точный рендер — форматирование как в Word
+      if (typeof DocxRender !== 'undefined' && DocxRender.isReady()) {
+        DocxRender.injectStyles();
+        return DocxRender.render(blob, body).then(function () {
+          // кнопка PDF
+          addPdfButton(blob, title);
+        });
       }
+      // откат — mammoth
+      if (typeof mammoth === 'undefined') {
+        throw new Error('Просмотр Word недоступен');
+      }
+      return blob.arrayBuffer()
+        .then(function (buf) { return mammoth.convertToHtml({ arrayBuffer: buf }); })
+        .then(function (res) {
+          if (body) body.innerHTML = '<div class="dv-docx">' + res.value + '</div>';
+        });
     }).catch(function (e) {
       showError(title, 'Не удалось открыть Word: ' + (e && e.message ? e.message : e));
     });
+  }
+
+  /* кнопка «Скачать PDF» для Word-документа */
+  function addPdfButton(blob, title) {
+    var tools = document.querySelector('.docview-tools');
+    if (!tools || document.getElementById('dvSavePdf')) return;
+
+    var b = document.createElement('button');
+    b.className = 'dv-btn';
+    b.id = 'dvSavePdf';
+    b.title = 'Скачать PDF';
+    b.textContent = '⤓';
+    b.style.fontSize = '15px';
+
+    b.addEventListener('click', function () {
+      if (typeof ActPDF === 'undefined' || typeof DocxRender === 'undefined') return;
+
+      b.disabled = true;
+      b.textContent = '…';
+
+      ActPDF.buildFromDocs([{ blob: blob, name: title }], { scale: 2 })
+        .then(function (pdf) {
+          ActPDF.save(pdf, ActPDF.fileName(title || 'документ', ''));
+          b.disabled = false;
+          b.textContent = '⤓';
+        })
+        .catch(function () {
+          b.disabled = false;
+          b.textContent = '⤓';
+        });
+    });
+
+    tools.appendChild(b);
   }
 
   /* ---------- Excel ---------- */

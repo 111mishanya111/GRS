@@ -76,6 +76,10 @@
       '</div>' +
       '<div class="ver-right">' +
         '<button class="ver-btn" id="verCheck">Проверить обновление</button>' +
+        // в приложении скачивать нечего — только на сайте
+        (isApp ? '' :
+          '<a class="ver-btn ver-download" href="download.html">' +
+          'Скачать приложение</a>') +
       '</div>' +
       '</div>' +
       '<div id="verResult" class="ver-result"></div>';
