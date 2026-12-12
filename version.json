@@ -1,10 +1,14 @@
 {
-  "code": 7,
-  "name": "1.6",
+  "code": 8,
+  "name": "1.7",
   "date": "2026-12-12",
-  "notes": "Вид ТО по месяцам, содержание работ из журнала",
+  "notes": "Скачивание обновления через Поделиться, прямая ссылка APK",
   "size": "213 МБ",
-  "download": "https://github.com/111mishanya111/GRS/releases/download/v1.6/Baza-LPUMG.apk",
-  "chunks": [],
-  "release": "https://github.com/111mishanya111/GRS/releases/tag/v1.6"
+  "chunks": [
+    "apk/lpumg-1.7-01.part",
+    "apk/lpumg-1.7-02.part",
+    "apk/lpumg-1.7-03.part",
+    "apk/lpumg-1.7-04.part"
+  ],
+  "download": ""
 }

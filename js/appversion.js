@@ -144,12 +144,11 @@
             dlBtn.addEventListener('click', function () {
               var info = document.getElementById('verDlInfo');
 
-              // в приложении — открываем браузер с релизом
               var isApp = global.Capacitor &&
                           global.Capacitor.isNativePlatform &&
                           global.Capacitor.isNativePlatform();
 
-              var url = rel || dl;
+              var url = dl || rel;
               if (!url && hasChunks) url = res.remote.chunks[0];
 
               if (!url) {
@@ -157,23 +156,44 @@
                 return;
               }
 
-              // пробуем открыть через Capacitor Browser
-              if (isApp && global.Capacitor.Plugins &&
-                  global.Capacitor.Plugins.Browser) {
-                global.Capacitor.Plugins.Browser.open({ url: url });
-                if (info) {
-                  info.innerHTML = 'Скачайте APK и установите поверх старой версии. ' +
-                    'Настройки сохранятся.';
-                }
+              function showHint() {
+                if (!info) return;
+                info.innerHTML =
+                  'Откройте ссылку в браузере телефона и скачайте APK:<br>' +
+                  '<span style="font-size:11px;word-break:break-all;' +
+                  'color:#004C97">' + esc(url) + '</span><br>' +
+                  'Установите поверх старой версии — настройки сохранятся.';
+              }
+
+              if (!isApp) {
+                window.open(url, '_blank', 'noopener');
+                showHint();
                 return;
               }
 
-              // на сайте — обычное окно
-              window.open(url, '_blank', 'noopener');
-              if (info) {
-                info.innerHTML = 'Открылась страница загрузки. ' +
-                  'Скачайте APK и установите поверх старой версии.';
+              // в приложении — через системное «Поделиться»
+              var P = global.Capacitor && global.Capacitor.Plugins;
+
+              if (P && P.Browser && P.Browser.open) {
+                P.Browser.open({ url: url }).catch(function () { showHint(); });
+                showHint();
+                return;
               }
+
+              if (P && P.Share && P.Share.share) {
+                P.Share.share({
+                  title: 'Обновление База ЛПУМГ ' + res.remote.name,
+                  text: 'Скачайте и установите APK поверх старой версии',
+                  url: url,
+                  dialogTitle: 'Скачать обновление'
+                }).then(function () {
+                  showHint();
+                }).catch(function () { showHint(); });
+                return;
+              }
+
+              // последний вариант — показать ссылку
+              showHint();
             });
           }
         } else {
