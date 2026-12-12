@@ -2610,6 +2610,24 @@
       AppVersion.cardHtml() +
       '</div></div>';
 
+    // кэш сайта
+    html += '<div class="card" id="cacheCard"><div class="card-head">' +
+      '<div class="card-title">Кэш сайта</div>' +
+      '<span class="tag tag-orange">если не видно изменений</span></div>' +
+      '<div class="card-body">' +
+      '<p style="font-size:12.5px;color:var(--grey-700);line-height:1.6;' +
+      'margin-bottom:14px">' +
+      'Сайт сохраняет копии файлов на устройстве, чтобы работать без интернета. ' +
+      'Если после обновления видны старые данные — очистите кэш и обновите страницу.' +
+      '</p>' +
+      '<div class="page-actions">' +
+      '<button class="btn btn-primary" id="cacheClear">' +
+      'Очистить кэш и обновить</button>' +
+      '</div>' +
+      '<div id="cacheInfo" style="margin-top:12px;font-size:12px;' +
+      'color:var(--grey-500)"></div>' +
+      '</div></div>';
+
     // Бэкап сайта
     html += '<div class="card"><div class="card-head">' +
       '<div class="card-title">Бэкап сайта</div>' +
@@ -2635,6 +2653,19 @@
   };
 
   V.afterPasswords = function () {
+
+    // очистка кэша
+    var cacheBtn = document.getElementById('cacheClear');
+    if (cacheBtn) {
+      cacheBtn.addEventListener('click', function () {
+        cacheBtn.disabled = true;
+        cacheBtn.textContent = 'Очищаю…';
+        App.clearSiteCache().then(function () {
+          App.toast('Кэш очищен, страница обновится', 'success');
+          setTimeout(function () { location.reload(); }, 900);
+        });
+      });
+    }
 
     var save = document.getElementById('pwdSave');
     if (save) {

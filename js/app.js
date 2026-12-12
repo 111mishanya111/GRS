@@ -851,20 +851,32 @@
 
     /* ---------- печать отчёта о ТО ---------- */
     openReport: function (opts) {
-      var html = Journals.buildReport(opts);
-      App.openModal({
-        title: 'Отчёт о ТО',
-        body: html,
-        wide: true,
-        footer: '<button class="btn btn-ghost" id="repClose">Закрыть</button>' +
-                '<button class="btn btn-primary" id="repPrint">Печать</button>',
-        after: function () {
-          document.getElementById('repClose').addEventListener('click', App.closeModal);
-          document.getElementById('repPrint').addEventListener('click', function () {
-            window.print();
+      // график ТО должен быть загружен — иначе вид ТО не определится
+      var ready = (typeof ToPhrase !== 'undefined' && ToPhrase.ready)
+        ? ToPhrase.ready()
+        : Promise.resolve();
+
+      return ready
+        .catch(function () {})
+        .then(function () {
+          var html = Journals.buildReport(opts);
+
+          App.openModal({
+            title: 'Отчёт о ТО',
+            body: html,
+            wide: true,
+            footer: '<button class="btn btn-ghost" id="repClose">Закрыть</button>' +
+                    '<button class="btn btn-primary" id="repPrint">Печать</button>',
+            after: function () {
+              document.getElementById('repClose')
+                .addEventListener('click', App.closeModal);
+              document.getElementById('repPrint')
+                .addEventListener('click', function () {
+                  window.print();
+                });
+            }
           });
-        }
-      });
+        });
     },
 
     /* ---------- печать актов проверки ---------- */
@@ -3520,6 +3532,49 @@
           children: [new D.TextRun({ text: String(text || ''), size: 18, bold: !!bold })]
         });
       }
+    },
+
+    /* ============================================================
+       ОЧИСТКА КЭША САЙТА
+       ============================================================ */
+    clearSiteCache: function () {
+      var tasks = [];
+
+      // Service Worker кэши
+      if (window.caches) {
+        tasks.push(
+          caches.keys().then(function (keys) {
+            return Promise.all(keys.map(function (k) {
+              return caches.delete(k);
+            }));
+          }).catch(function () {})
+        );
+      }
+
+      // отписка от SW
+      if ('serviceWorker' in navigator) {
+        tasks.push(
+          navigator.serviceWorker.getRegistrations()
+            .then(function (regs) {
+              return Promise.all(regs.map(function (r) { return r.unregister(); }));
+            })
+            .catch(function () {})
+        );
+      }
+
+      // кэш данных, но не настройки
+      try {
+        var keys = Object.keys(localStorage);
+        keys.forEach(function (k) {
+          if (k.indexOf('grs_data_cache') === 0 ||
+              k.indexOf('grs_remote_snap') === 0 ||
+              k.indexOf('grs_sw_reloaded') === 0) {
+            localStorage.removeItem(k);
+          }
+        });
+      } catch (e) {}
+
+      return Promise.all(tasks);
     },
 
     /* ============================================================

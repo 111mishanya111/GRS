@@ -235,17 +235,28 @@
 
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
-    // только на http(s), не в приложении и не из file://
     if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
 
-    navigator.serviceWorker.register('sw.js')
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
       .then(function (reg) {
-        // просим обновить данные в фоне
-        if (reg.active) {
-          reg.active.postMessage('sync');
-        }
+        if (reg.active) reg.active.postMessage('sync');
+        // проверяем обновление SW
+        reg.update().catch(function () {});
       })
-      .catch(function () { /* офлайн-режим недоступен */ });
+      .catch(function () {});
+
+    // новая версия SW активировалась — перезагружаем страницу один раз
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      if (e.data === 'sw-updated') {
+        var key = 'grs_sw_reloaded';
+        var last = 0;
+        try { last = parseInt(localStorage.getItem(key) || '0', 10); } catch (err) {}
+        if (Date.now() - last > 10000) {
+          try { localStorage.setItem(key, String(Date.now())); } catch (err) {}
+          location.reload();
+        }
+      }
+    });
   }
 
   global.addEventListener('load', registerSW);

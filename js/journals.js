@@ -372,7 +372,7 @@
           '<td>' + esc(r.date) + '</td>' +
           '<td>' + esc(r.grs) + '</td>' +
           '<td>' + esc(r.system) + '</td>' +
-          '<td>' + esc(reportKind(r.toKind)) + '</td>' +
+          '<td>' + esc(reportKind(r.toKind, r)) + '</td>' +
           '<td>' + esc(r.note || r.works || defaultWorks(r.system)) + '</td>' +
           '<td>' + esc(r.conclusion || 'Система работоспособна') + '</td>' +
           '<td>' + esc(r.who) + '</td>' +
@@ -412,13 +412,29 @@
   }
 
   /* вид ТО для отчёта: «Ежемесячное + ТО4, ТО6» */
-  function reportKind(toKind) {
-    if (!toKind) return '—';
+  function reportKind(toKind, rec) {
+    var kinds = [];
+
+    if (toKind) {
+      kinds = String(toKind).split(/[,\s]+/).filter(Boolean);
+    }
+
+    // не сохранено — считаем по дате и системе
+    if (!kinds.length && rec && typeof ToPhrase !== 'undefined' &&
+        ToPhrase.toKindFor) {
+      var month = 1;
+      var m = /^(\d{4})-(\d{2})/.exec(String(rec.date || ''));
+      if (m) month = parseInt(m[2], 10);
+      var ks = ToPhrase.toKindFor(rec.grs, rec.system, month);
+      if (ks && ks.length) kinds = ks;
+    }
+
+    if (!kinds.length) return '—';
+
     if (typeof ToPhrase !== 'undefined' && ToPhrase.labelForReport) {
-      var kinds = String(toKind).split(/[,\s]+/).filter(Boolean);
       return ToPhrase.labelForReport(kinds);
     }
-    return toKind;
+    return kinds.join(', ');
   }
 
   /* содержание работ по системе */
