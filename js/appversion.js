@@ -123,15 +123,59 @@
         }
 
         if (res.newer) {
+          var rel = res.remote.release || '';
+          var dl = res.remote.download || '';
+          var hasChunks = (res.remote.chunks || []).length > 0;
+
           box.innerHTML =
             '<div class="ver-msg ver-new">' +
             '<strong>Доступна версия ' + esc(res.remote.name) + '</strong>' +
             (res.remote.notes ? '<div class="ver-notes">' +
               esc(res.remote.notes) + '</div>' : '') +
             '<div class="ver-actions">' +
-            '<a class="ver-dl" href="' + esc(res.remote.download || '#') +
-            '" target="_blank" rel="noopener">Скачать обновление</a>' +
-            '</div></div>';
+            '<button class="ver-dl" id="verDownload">' +
+            'Скачать обновление</button>' +
+            '</div>' +
+            '<div id="verDlInfo" class="ver-notes" style="margin-top:8px"></div>' +
+            '</div>';
+
+          var dlBtn = document.getElementById('verDownload');
+          if (dlBtn) {
+            dlBtn.addEventListener('click', function () {
+              var info = document.getElementById('verDlInfo');
+
+              // в приложении — открываем браузер с релизом
+              var isApp = global.Capacitor &&
+                          global.Capacitor.isNativePlatform &&
+                          global.Capacitor.isNativePlatform();
+
+              var url = rel || dl;
+              if (!url && hasChunks) url = res.remote.chunks[0];
+
+              if (!url) {
+                if (info) info.textContent = 'Ссылка на обновление не найдена';
+                return;
+              }
+
+              // пробуем открыть через Capacitor Browser
+              if (isApp && global.Capacitor.Plugins &&
+                  global.Capacitor.Plugins.Browser) {
+                global.Capacitor.Plugins.Browser.open({ url: url });
+                if (info) {
+                  info.innerHTML = 'Скачайте APK и установите поверх старой версии. ' +
+                    'Настройки сохранятся.';
+                }
+                return;
+              }
+
+              // на сайте — обычное окно
+              window.open(url, '_blank', 'noopener');
+              if (info) {
+                info.innerHTML = 'Открылась страница загрузки. ' +
+                  'Скачайте APK и установите поверх старой версии.';
+              }
+            });
+          }
         } else {
           box.innerHTML = '<div class="ver-msg ver-ok">У вас актуальная версия ' +
             esc(res.local.name) + '</div>';
