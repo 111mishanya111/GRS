@@ -4,11 +4,7 @@
   "date": "2026-12-12",
   "notes": "Скачивание обновления через Поделиться, прямая ссылка APK",
   "size": "213 МБ",
-  "chunks": [
-    "apk/lpumg-1.7-01.part",
-    "apk/lpumg-1.7-02.part",
-    "apk/lpumg-1.7-03.part",
-    "apk/lpumg-1.7-04.part"
-  ],
-  "download": ""
+  "download": "https://github.com/111mishanya111/GRS/releases/download/v1.7/Baza-LPUMG.apk",
+  "chunks": [],
+  "release": "https://github.com/111mishanya111/GRS/releases/tag/v1.7"
 }
