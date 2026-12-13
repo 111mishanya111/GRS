@@ -105,6 +105,28 @@
     DB.autoBound = d.autoBound || [];
     DB.meta = d.meta || {};
 
+    // ---- правки приборов (перемещение между ГРС) ----
+    if (typeof Store !== 'undefined' && Store.deviceOverrides) {
+      var ov = Store.deviceOverrides();
+
+      DB.poverka.forEach(function (p) {
+        var o = ov[String(p.id || '')];
+        if (!o) return;
+        Object.keys(o).forEach(function (k) {
+          p[k] = o[k];
+        });
+        if (o.grs) p._grs = o.grs;
+      });
+    }
+
+    // ---- дополнительные ГРС ----
+    if (typeof Store !== 'undefined' && Store.extraGrs) {
+      Store.extraGrs().forEach(function (g) {
+        if (DB.grs.indexOf(g) < 0) DB.grs.push(g);
+      });
+    }
+
+
     DB.byId = {};
     DB.bySerial = {};
     DB.byGosreestr = {};

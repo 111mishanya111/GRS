@@ -181,4 +181,49 @@
   };
 
   global.Store = Store;
+
+  /* ---------- правки приборов (перемещение между ГРС) ---------- */
+  var DEV_KEY = 'grs_dev_overrides';
+  var GRSS_KEY = 'grs_extra_grs';
+
+  Store.deviceOverrides = function () {
+    try {
+      return JSON.parse(localStorage.getItem(DEV_KEY) || '{}');
+    } catch (e) { return {}; }
+  };
+
+  Store.setDeviceOverrides = function (map) {
+    try { localStorage.setItem(DEV_KEY, JSON.stringify(map || {})); }
+    catch (e) {}
+  };
+
+  Store.applyDeviceOverride = function (id, patch) {
+    var map = Store.deviceOverrides();
+    var key = String(id || '');
+    if (!key) return map;
+    map[key] = Object.assign({}, map[key] || {}, patch || {});
+    Store.setDeviceOverrides(map);
+    return map;
+  };
+
+  /* ---------- дополнительные ГРС ---------- */
+  Store.extraGrs = function () {
+    try {
+      return JSON.parse(localStorage.getItem(GRSS_KEY) || '[]');
+    } catch (e) { return []; }
+  };
+
+  Store.addGrs = function (name) {
+    var n = String(name || '').trim();
+    if (!n) return Store.extraGrs();
+
+    var list = Store.extraGrs();
+    if (list.indexOf(n) < 0) list.push(n);
+
+    try { localStorage.setItem(GRSS_KEY, JSON.stringify(list)); }
+    catch (e) {}
+
+    return list;
+  };
+
 })(window);

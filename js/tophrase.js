@@ -210,7 +210,7 @@
       var low = String(system).toLowerCase();
       var guess = null;
       if (low.indexOf('пожар') >= 0 || low.indexOf('итсо') >= 0 ||
-          low.indexOf('сигнал') >= 0) guess = 'пожарной';
+          low.indexOf('охран') >= 0) guess = 'пожарной';
       else if (low.indexOf('гидрат') >= 0) guess = 'гидратообразования';
       else if (low.indexOf('дистанц') >= 0) guess = 'дистанционной';
       else if (low.indexOf('стг') >= 0) guess = 'СТГ-1';

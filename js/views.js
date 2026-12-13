@@ -1028,17 +1028,27 @@
     function row(title, format, manifestPath, staticUrl, extra) {
       n++;
       var path = manifestPath || '';
+      var fileUrl = staticUrl || '';
+
       return '<tr data-path="' + esc(path) + '">' +
         '<td class="num">' + n + '</td>' +
         '<td>' + esc(title) + '</td>' +
         '<td><span class="tag tag-grey">' + esc(format) + '</span></td>' +
-        '<td>' + docLink(manifestPath, staticUrl, 'Скачать') + '</td>' +
+        '<td>' + (fileUrl
+          ? '<a href="' + esc(fileUrl) + '" download>Скачать</a>'
+          : '<span style="color:var(--grey-400)">нет файла</span>') + '</td>' +
         '<td class="doc-actions">' +
-        '<button class="btn btn-xs btn-ghost doc-replace" data-path="' + esc(path) +
-        '" data-title="' + esc(title) + '">Заменить</button> ' +
+        (fileUrl
+          ? '<button class="btn btn-xs btn-primary doc-view" ' +
+            'data-url="' + esc(fileUrl) + '" ' +
+            'data-title="' + esc(title) + '">Просмотр</button> '
+          : '') +
+        (fileUrl
+          ? '<button class="btn btn-xs btn-ghost doc-edit" ' +
+            'data-url="' + esc(fileUrl) + '" ' +
+            'data-title="' + esc(title) + '">Внести изменения</button>'
+          : '') +
         (extra || '') +
-        '<button class="btn btn-xs btn-ghost doc-delete" data-path="' + esc(path) +
-        '" data-title="' + esc(title) + '">Удалить</button>' +
         '</td></tr>';
     }
 
@@ -1089,15 +1099,19 @@
         '<thead><tr><th class="num">№</th><th>Папка</th><th>Файл</th><th>Действия</th></tr></thead><tbody>';
       cloudDocs.forEach(function (p, i) {
         var r = docsManifest[p];
+        var cu = Api.files.url(p);
+
         h += '<tr data-path="' + esc(p) + '">' +
           '<td class="num">' + (i + 1) + '</td>' +
           '<td>' + esc(r.folder) + '</td>' +
           '<td>' + docLink(p, null, r.name) + '</td>' +
           '<td class="doc-actions">' +
-          '<button class="btn btn-xs btn-ghost doc-replace" data-path="' + esc(p) +
-          '" data-title="' + esc(r.name) + '">Заменить</button> ' +
-          '<button class="btn btn-xs btn-ghost doc-delete" data-path="' + esc(p) +
-          '" data-title="' + esc(r.name) + '">Удалить</button>' +
+          '<button class="btn btn-xs btn-primary doc-view" ' +
+          'data-url="' + esc(cu) + '" data-title="' + esc(r.name) +
+          '">Просмотр</button> ' +
+          '<button class="btn btn-xs btn-ghost doc-edit" ' +
+          'data-url="' + esc(cu) + '" data-title="' + esc(r.name) +
+          '">Внести изменения</button>' +
           '</td></tr>';
       });
       h += '</tbody></table></div></div>';
@@ -1118,40 +1132,21 @@
       });
     }
 
-    Array.prototype.slice.call(box.querySelectorAll('.doc-replace')).forEach(function (b) {
+    // просмотр — PDF-вид исходного файла, только чтение
+    Array.prototype.slice.call(box.querySelectorAll('.doc-view')).forEach(function (b) {
       b.addEventListener('click', function () {
-        var path = b.getAttribute('data-path');
-        var title = b.getAttribute('data-title');
-        App.openDocUpload(g, { path: path, title: title }, function () {
-          App.reloadDocs(g);
-        });
+        App.previewDoc(
+          b.getAttribute('data-url'),
+          b.getAttribute('data-title'));
       });
     });
 
-    Array.prototype.slice.call(box.querySelectorAll('.doc-delete')).forEach(function (b) {
+    // внести изменения — открыть оригинал из папки
+    Array.prototype.slice.call(box.querySelectorAll('.doc-edit')).forEach(function (b) {
       b.addEventListener('click', function () {
-        var path = b.getAttribute('data-path');
-        var title = b.getAttribute('data-title');
-        if (!path) {
-          App.toast('Этот файл лежит в репозитории сайта — удалить можно только через синхронизацию', 'error');
-          return;
-        }
-        if (!confirm('Удалить файл?\n\n' + title +
-                     '\n\nФайл исчезнет из облака. Оригинал в репозитории останется.')) return;
-
-        b.disabled = true;
-        b.textContent = '…';
-
-        Api.files.remove(path).then(function () {
-          return DocSync.documents.remove(path);
-        }).then(function () {
-          App.toast('Файл удалён', 'success');
-          App.reloadDocs(g);
-        }).catch(function (e) {
-          b.disabled = false;
-          b.textContent = 'Удалить';
-          App.toast('Ошибка: ' + e.message, 'error');
-        });
+        App.editDoc(
+          b.getAttribute('data-url'),
+          b.getAttribute('data-title'));
       });
     });
   }
@@ -1649,6 +1644,9 @@
     if (Auth.isAdmin()) {
       actions = '<button class="btn btn-accent" id="povFgisImport">Данные ФГИС</button>' +
         '<button class="btn btn-ghost" id="povFgisAll">Проверить в ФГИС</button>' +
+        '<button class="btn btn-ghost" id="povExpiry">Окончание поверки</button>' +
+        '<button class="btn btn-ghost" id="povMove">Перемещение СИ</button>' +
+        '<button class="btn btn-ghost" id="povNewGrs">Новая ГРС</button>' +
         '<button class="btn btn-primary" id="povAdd">Добавить прибор</button>';
     }
     var html = pageHead('Поверка приборов',
@@ -1676,6 +1674,25 @@
   };
 
   V.afterPoverka = function () {
+    var expBtn = document.getElementById('povExpiry');
+    if (expBtn) {
+      expBtn.addEventListener('click', function () { openExpiryModal(); });
+    }
+
+    var moveBtn = document.getElementById('povMove');
+    if (moveBtn) {
+      moveBtn.addEventListener('click', function () {
+        openMoveDevices(function () { App.reloadDevices().then(function () {
+          App.go('poverka');
+        }); });
+      });
+    }
+
+    var grsBtn = document.getElementById('povNewGrs');
+    if (grsBtn) {
+      grsBtn.addEventListener('click', openNewGrs);
+    }
+
     var selG = document.getElementById('povGrs');
     var selM = document.getElementById('povMatch');
     var inp = document.getElementById('povSearch');
@@ -1854,32 +1871,338 @@
   /* ============================================================
      ОКОНЧАНИЕ ПОВЕРКИ
      ============================================================ */
-  V.expiry = function () {
+  /* ============================================================
+     ПЕРЕМЕЩЕНИЕ СИ МЕЖДУ ГРС
+     ============================================================ */
+  function openMoveDevices(onDone) {
+    App.loadSiComments().catch(function () { return {}; });
+
+    var body =
+      '<div id="mvFilters" class="mv-filters">' +
+      '<div class="form-row">' +
+      '<div class="form-group grow"><label class="form-label">Наименование СИ</label>' +
+      '<input type="text" class="input" id="mvName" placeholder="поиск"></div>' +
+      '<div class="form-group"><label class="form-label">Зав. №</label>' +
+      '<input type="text" class="input" id="mvSerial" placeholder="номер"></div>' +
+      '<div class="form-group"><label class="form-label">Тип</label>' +
+      '<input type="text" class="input" id="mvType" placeholder="тип"></div>' +
+      '</div>' +
+      '<div class="form-row">' +
+      '<div class="form-group"><label class="form-label">ГРС</label>' +
+      '<select class="select" id="mvGrs">' + grsOptions('', 'Все ГРС') + '</select></div>' +
+      '<div class="form-group grow"><label class="form-label">Место установки</label>' +
+      '<input type="text" class="input" id="mvPlace" placeholder="операторная, котельная…"></div>' +
+      '<div class="form-group"><label class="form-label">&nbsp;</label>' +
+      '<button class="btn btn-ghost" id="mvReset">Сброс</button></div>' +
+      '</div></div>' +
+      '<div class="card" style="margin-top:10px"><div class="card-head">' +
+      '<div class="card-title" id="mvInfo">—</div>' +
+      '<div style="font-size:12px;color:var(--grey-500)">' +
+      'отметьте приборы, выберите ГРС и нажмите «Переместить»</div></div>' +
+      '<div class="card-body tight"><div id="mvTable"></div></div></div>' +
+      '<div class="form-row" style="margin-top:12px">' +
+      '<div class="form-group grow"><label class="form-label">Переместить в ГРС</label>' +
+      '<select class="select" id="mvTarget"><option value="">— выберите ГРС —</option>' +
+      grsOptions('') + '</select></div>' +
+      '<div class="form-group"><label class="form-label">&nbsp;</label>' +
+      '<button class="btn btn-primary" id="mvDo" disabled>Переместить</button></div>' +
+      '</div>';
+
+    App.openModal({
+      title: 'Перемещение СИ',
+      body: body,
+      wide: true,
+      extraWide: true,
+      footer: '<button class="btn btn-ghost" id="mvClose">Закрыть</button>',
+      after: function () {
+        document.getElementById('mvClose')
+          .addEventListener('click', App.closeModal);
+
+        function draw() {
+          var q = function (id) {
+            var el = document.getElementById(id);
+            return el ? String(el.value || '').trim().toLowerCase() : '';
+          };
+
+          var name = q('mvName');
+          var serial = q('mvSerial');
+          var type = q('mvType');
+          var grsSel = document.getElementById('mvGrs').value;
+          var place = q('mvPlace');
+
+          var comments = App.siComments || {};
+
+          var arr = DB.poverka.filter(function (p) {
+            if (grsSel && p._grs !== grsSel) return false;
+            if (name && String(p.name || '').toLowerCase().indexOf(name) < 0) return false;
+            if (serial && String(p.serial || '').toLowerCase().indexOf(serial) < 0) return false;
+            if (type && String(p.type || '').toLowerCase().indexOf(type) < 0) return false;
+
+            var cm = String(comments[String(p.serial || '')] || '');
+            if (place && cm.toLowerCase().indexOf(place) < 0) return false;
+
+            return true;
+          });
+
+          document.getElementById('mvInfo').textContent =
+            'Приборов: ' + arr.length;
+
+          var box = document.getElementById('mvTable');
+
+          if (!arr.length) {
+            box.innerHTML = emptyState('Ничего не найдено');
+            return;
+          }
+
+          var limited = arr.slice(0, 400);
+
+          var rows = limited.map(function (p, i) {
+            var id = String(p.id || p.serial || '');
+            var cm = String((App.siComments || {})[String(p.serial || '')] || '');
+
+            return '<tr data-id="' + esc(id) + '">' +
+              '<td class="chk"><input type="checkbox" class="mv-chk" ' +
+              'data-id="' + esc(id) + '"></td>' +
+              '<td class="num">' + (i + 1) + '</td>' +
+              '<td>' + esc(p.name) + '</td>' +
+              '<td class="mono">' + esc(p.serial) + '</td>' +
+              '<td>' + esc(p.type) + '</td>' +
+              '<td>' + esc(p._grs || '—') + '</td>' +
+              '<td>' + esc(cm || '—') + '</td>' +
+              '</tr>';
+          }).join('');
+
+          box.innerHTML = '<div class="table-wrap"><table class="data">' +
+            '<thead><tr><th class="chk"><input type="checkbox" id="mvAll"></th>' +
+            '<th class="num">№</th><th>Наименование СИ</th><th>Зав. №</th>' +
+            '<th>Тип</th><th>ГРС</th><th>Место установки</th>' +
+            '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+            (arr.length > 400
+              ? '<div class="empty">Показаны первые 400 из ' + arr.length + '</div>'
+              : '');
+
+          var all = document.getElementById('mvAll');
+          if (all) {
+            all.addEventListener('change', function () {
+              Array.prototype.slice.call(
+                box.querySelectorAll('.mv-chk')).forEach(function (c) {
+                c.checked = all.checked;
+              });
+              syncBtn();
+            });
+          }
+
+          Array.prototype.slice.call(box.querySelectorAll('.mv-chk'))
+            .forEach(function (c) {
+              c.addEventListener('change', syncBtn);
+            });
+
+          syncBtn();
+
+          function syncBtn() {
+            var n = box.querySelectorAll('.mv-chk:checked').length;
+            var btn = document.getElementById('mvDo');
+            btn.disabled = !(n > 0 && document.getElementById('mvTarget').value);
+            btn.textContent = n ? ('Переместить (' + n + ')') : 'Переместить';
+          }
+        }
+
+        ['mvName', 'mvSerial', 'mvType', 'mvPlace'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.addEventListener('input', draw);
+        });
+
+        ['mvGrs'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.addEventListener('change', draw);
+        });
+
+        // смена ГРС-получателя не должна сбрасывать отметки
+        var tgt = document.getElementById('mvTarget');
+        if (tgt) {
+          tgt.addEventListener('change', function () {
+            var n = document.querySelectorAll('.mv-chk:checked').length;
+            var btn = document.getElementById('mvDo');
+            btn.disabled = !(n > 0 && tgt.value);
+            btn.textContent = n ? ('Переместить (' + n + ')') : 'Переместить';
+          });
+        }
+
+        document.getElementById('mvReset').addEventListener('click', function () {
+          ['mvName', 'mvSerial', 'mvType', 'mvPlace'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.value = '';
+          });
+          document.getElementById('mvGrs').value = '';
+          draw();
+        });
+
+        document.getElementById('mvDo').addEventListener('click', function () {
+          var target = document.getElementById('mvTarget').value;
+          var ids = Array.prototype.slice.call(
+            document.querySelectorAll('.mv-chk:checked'))
+            .map(function (c) { return c.getAttribute('data-id'); })
+            .filter(Boolean);
+
+          if (!target) return App.toast('Выберите ГРС', 'error');
+          if (!ids.length) return App.toast('Отметьте приборы', 'error');
+
+          openMoveConfirm(ids, target, function () {
+            App.closeModal();
+            if (typeof onDone === 'function') onDone();
+          });
+        });
+
+        draw();
+
+        // места установки подтянутся чуть позже
+        App.loadSiComments().then(function () { draw(); })
+          .catch(function () {});
+      }
+    });
+  }
+
+  /* ---------- подтверждение перемещения ---------- */
+  function openMoveConfirm(ids, target, onDone) {
+    var need = (Store.getPasswords().Admin) || '88888888';
+
+    App.openModal({
+      title: 'Переместить приборы',
+      body: '<p style="font-size:13px;line-height:1.6;margin-bottom:12px">' +
+        'Приборов: <strong>' + ids.length + '</strong><br>' +
+        'Новая ГРС: <strong>' + esc(target) + '</strong></p>' +
+        '<div class="form-group"><label class="form-label">' +
+        'Пароль администратора</label>' +
+        '<input type="password" class="input" id="mvPwd" ' +
+        'autocomplete="off"></div>',
+      footer: '<button class="btn btn-ghost" id="mvCancel">Отмена</button>' +
+              '<button class="btn btn-primary" id="mvOk">Переместить</button>',
+      after: function () {
+        var pwd = document.getElementById('mvPwd');
+        pwd.focus();
+
+        document.getElementById('mvCancel')
+          .addEventListener('click', App.closeModal);
+
+        document.getElementById('mvOk').addEventListener('click', function () {
+          if (pwd.value !== need) {
+            App.toast('Неверный пароль', 'error');
+            pwd.value = '';
+            pwd.focus();
+            return;
+          }
+
+          var btn = document.getElementById('mvOk');
+          btn.disabled = true;
+          btn.textContent = 'Перемещение…';
+
+          var n = 0;
+
+          ids.forEach(function (id) {
+            var dev = DataLoader.findDevice(id);
+            var obj = 'ГРС ' + target;
+
+            Store.applyDeviceOverride(id, {
+              grs: target,
+              object: obj
+            });
+
+            // в облако — если настроено
+            if (typeof Api !== 'undefined' && Api.devices && Api.devices.update) {
+              Api.devices.update(id, { grs: target, object: obj })
+                .catch(function () {});
+            }
+
+            if (dev) { dev._grs = target; dev.grs = target; dev.object = obj; }
+            n++;
+          });
+
+          App.toast('Перемещено приборов: ' + n, 'success');
+          App.closeModal();
+
+          if (typeof onDone === 'function') onDone();
+        });
+      }
+    });
+  };
+
+  /* ---------- добавить ГРС ---------- */
+  function openNewGrs() {
+    App.openModal({
+      title: 'Новая ГРС',
+      body: '<p style="font-size:12.5px;color:var(--grey-600);' +
+        'line-height:1.6;margin-bottom:12px">' +
+        'ГРС появится в списках по всему сайту и в приложении.</p>' +
+        '<div class="form-group"><label class="form-label">Название ГРС</label>' +
+        '<input type="text" class="input" id="ngName" ' +
+        'placeholder="например: Ботаника"></div>',
+      footer: '<button class="btn btn-ghost" id="ngCancel">Отмена</button>' +
+              '<button class="btn btn-primary" id="ngSave">Добавить</button>',
+      after: function () {
+        var inp = document.getElementById('ngName');
+        inp.focus();
+
+        document.getElementById('ngCancel')
+          .addEventListener('click', App.closeModal);
+
+        document.getElementById('ngSave').addEventListener('click', function () {
+          var n = String(inp.value || '').trim();
+
+          if (!n) return App.toast('Укажите название', 'error');
+          if (DB.grs.indexOf(n) >= 0) return App.toast('Такая ГРС уже есть', 'error');
+
+          Store.addGrs(n);
+          if (DB.grs.indexOf(n) < 0) DB.grs.push(n);
+
+          App.toast('ГРС добавлена: ' + n, 'success');
+          App.closeModal();
+          App.go('poverka');
+        });
+      }
+    });
+  }
+
+  /* окно «Окончание срока поверки» — открывается из вкладки Поверка */
+  function openExpiryModal() {
     var actions = [10, 20, 30, 60, 90].map(function (d) {
-      return '<button class="btn btn-ghost btn-sm exp-btn" data-days="' + d + '">' + d + ' дней</button>';
+      return '<button class="btn btn-ghost btn-sm exp-btn" data-days="' + d +
+        '">' + d + ' дней</button>';
     }).join('') +
       '<button class="btn btn-ghost btn-sm exp-btn" data-days="expired">Просрочено</button>' +
       '<button class="btn btn-ghost btn-sm exp-btn" data-days="none">Поверка отсутствует</button>';
 
-    var html = pageHead('Окончание срока поверки', 'Приборы с истекающим сроком', actions);
-    html += '<div class="card"><div class="card-head"><div class="card-title" id="expInfo">Выберите период</div></div>' +
-      '<div class="card-body tight"><div id="expTable">' + emptyState('Выберите срок') + '</div></div></div>';
-    return html;
-  };
+    var body = '<div class="exp-actions" style="display:flex;flex-wrap:wrap;gap:6px;' +
+      'margin-bottom:12px">' + actions + '</div>' +
+      '<div class="card"><div class="card-head">' +
+      '<div class="card-title" id="expInfo">Выберите период</div></div>' +
+      '<div class="card-body tight"><div id="expTable">' +
+      emptyState('Выберите срок') + '</div></div></div>';
 
-  V.afterExpiry = function () {
-    Array.prototype.slice.call(document.querySelectorAll('.exp-btn')).forEach(function (b) {
-      b.addEventListener('click', function () {
-        Array.prototype.slice.call(document.querySelectorAll('.exp-btn')).forEach(function (x) {
-          x.classList.remove('btn-primary');
-          x.classList.add('btn-ghost');
+    App.openModal({
+      title: 'Окончание срока поверки',
+      body: body,
+      wide: true,
+      footer: '<button class="btn btn-ghost" id="expClose">Закрыть</button>',
+      after: function () {
+        document.getElementById('expClose')
+          .addEventListener('click', App.closeModal);
+
+        Array.prototype.slice.call(
+          document.querySelectorAll('.exp-btn')).forEach(function (b) {
+          b.addEventListener('click', function () {
+            Array.prototype.slice.call(
+              document.querySelectorAll('.exp-btn')).forEach(function (x) {
+              x.classList.remove('btn-primary');
+              x.classList.add('btn-ghost');
+            });
+            b.classList.remove('btn-ghost');
+            b.classList.add('btn-primary');
+            drawExpiry(b.getAttribute('data-days'));
+          });
         });
-        b.classList.remove('btn-ghost');
-        b.classList.add('btn-primary');
-        drawExpiry(b.getAttribute('data-days'));
-      });
+      }
     });
-  };
+  }
 
   function drawExpiry(mode) {
     var arr = [];

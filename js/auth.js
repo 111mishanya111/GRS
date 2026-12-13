@@ -9,7 +9,7 @@
       name: 'Admin',
       title: 'Администратор',
       cls: 'admin',
-      tabs: ['home', 'to', 'tojournal', 'docs', 'bind', 'notes', 'poverka', 'expiry', 'si', 'actpeople', 'outbox', 'passwords'],
+      tabs: ['home', 'to', 'tojournal', 'docs', 'bind', 'notes', 'poverka', 'si', 'actpeople', 'outbox', 'passwords'],
       canRemoveNote: true,
       canQR: true
     },

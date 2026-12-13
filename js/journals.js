@@ -171,6 +171,12 @@
         fileCell = '<button class="btn btn-xs btn-primary jr-form" ' +
           'data-grs="' + esc(j.grs) + '" data-sys="' + esc(j.system) + '" ' +
           'data-path="' + esc(j.filled || '') + '">Открыть</button>';
+      } else if (String(j.system || '').toLowerCase()
+                   .indexOf('газоанализ') >= 0) {
+        // газоанализаторы — как формуляр СТГ-1
+        fileCell = '<button class="btn btn-xs btn-primary jr-view" ' +
+          'data-grs="' + esc(j.grs) + '" data-kind="gas" ' +
+          'data-path="' + esc(j.filled || '') + '">Открыть</button>';
       } else if (j.kind === 'ppz' || j.kind === 'journal') {
         var kindId = j.kind === 'ppz' ? 'ppz'
           : (String(j.system || '').toLowerCase().indexOf('итсо') >= 0
@@ -243,6 +249,20 @@
   /* ---------- обработчики ---------- */
   function bind(box, grs, onChange) {
     if (!box) return;
+
+    // газоанализаторы — DOCX-просмотр документа
+    Array.prototype.slice.call(box.querySelectorAll('.jr-filled'))
+      .forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (typeof App !== 'undefined' && App.openFilledJournal) {
+            App.openFilledJournal(
+              b.getAttribute('data-grs'),
+              b.getAttribute('data-kind'),
+              b.getAttribute('data-sys'),
+              b.getAttribute('data-path'));
+          }
+        });
+      });
 
     // журналы ОПС / ИТСО / ППЗ — просмотр как формуляр
     Array.prototype.slice.call(box.querySelectorAll('.jr-view'))
