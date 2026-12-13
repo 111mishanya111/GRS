@@ -425,10 +425,24 @@
           // автоматическая запись в формуляры и журналы
           var extra = App.writeToJournals(g, checked, date, who, oper);
 
-          App.toast('ТО проведено: ' + checked.length + ' систем' +
-            (extra ? ' · записей в журналах: ' + extra : ''), 'success');
+          // запись в DOCX-журналы (локальный сервер)
+          App.fillJournalsDocs(g, checked, date, who, oper, ppzWho)
+            .then(function (res) {
+              var names = (res && res.written) ? res.written : [];
+              var msg = 'ТО проведено: ' + checked.length + ' систем';
 
-          renderToRecent();
+              if (names.length) {
+                msg += ' · записано в: ' + names.join(', ');
+              }
+
+              App.toast(msg, 'success');
+              renderToRecent();
+            })
+            .catch(function () {
+              App.toast('ТО проведено: ' + checked.length + ' систем',
+                        'success');
+              renderToRecent();
+            });
         }).catch(function (e) {
           submit.disabled = false;
           submit.textContent = 'Провести ТО';
@@ -918,8 +932,26 @@
       .then(function (r) { return r.ok ? r.json() : []; })
       .catch(function () { return []; })
       .then(function (list) {
+        // акты: только реальные файлы (реестр может быть устаревшим)
         var rows = (list || []).filter(function (x) {
           return x.grs === grs;
+        });
+
+        // один акт = одна запись (DOCX + PDF)
+        var seen = {};
+        rows = rows.filter(function (x) {
+          var k = [x.grs, x.system, x.month, x.year].join('|');
+          var isPdf = /\.pdf$/i.test(String(x.file));
+
+          if (!seen[k]) {
+            seen[k] = x;
+            return true;
+          }
+          if (isPdf && !/\.pdf$/i.test(String(seen[k].file))) {
+            seen[k] = x;
+            return true;
+          }
+          return false;
         });
 
         if (!rows.length) {

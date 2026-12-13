@@ -13,7 +13,8 @@
   ],
   "serialsText": "20730, 20672, 20694",
   "devices": 3,
-  "toCount": 12
+  "toCount": 12,
+  "hidden": true
  },
  {
   "grs": "Алексеевская",
@@ -27,7 +28,16 @@
   ],
   "serialsText": "4864",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "4864",
+    "path": "docs/generated/Алексеевская/Формуляр СТГ-1 Алексеевская 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Алексеевская/Формуляр СТГ-1 Алексеевская 2026.docx",
+  "filledPath": "docs/generated/Алексеевская/Формуляр СТГ-1 Алексеевская 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Белая Глина",
@@ -45,7 +55,8 @@
   ],
   "serialsText": "20671, 20684, 20676, 20655, 20693",
   "devices": 5,
-  "toCount": 12
+  "toCount": 12,
+  "hidden": true
  },
  {
   "grs": "Белая Глина",
@@ -59,7 +70,16 @@
   ],
   "serialsText": "211912",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "211912",
+    "path": "docs/generated/Белая Глина/Формуляр СТГ-1 Белая Глина 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Белая Глина/Формуляр СТГ-1 Белая Глина 2026.docx",
+  "filledPath": "docs/generated/Белая Глина/Формуляр СТГ-1 Белая Глина 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "ВИР",
@@ -73,7 +93,16 @@
   ],
   "serialsText": "7839",
   "devices": 2,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "7839",
+    "path": "docs/generated/ВИР/Формуляр СТГ-1 ВИР 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/ВИР/Формуляр СТГ-1 ВИР 2026.docx",
+  "filledPath": "docs/generated/ВИР/Формуляр СТГ-1 ВИР 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "ВИР",
@@ -87,7 +116,16 @@
   ],
   "serialsText": "2419",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "2419",
+    "path": "docs/generated/ВИР/Формуляр СТМ-10 ВИР зав.2419 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/ВИР/Формуляр СТМ-10 ВИР зав.2419 2026.docx",
+  "filledPath": "docs/generated/ВИР/Формуляр СТМ-10 ВИР зав.2419 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Гулькевичи",
@@ -117,7 +155,8 @@
   ],
   "serialsText": "20542, 20470, 20549, 20544, 20481, 20463, 20546, 20465, 20556, 19387, 20485, 20555, 20477, 20557, 20545, 20457, 20467",
   "devices": 17,
-  "toCount": 12
+  "toCount": 12,
+  "hidden": true
  },
  {
   "grs": "Гулькевичи",
@@ -131,7 +170,16 @@
   ],
   "serialsText": "4476",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "4476",
+    "path": "docs/generated/Гулькевичи/Формуляр СТГ-1 Гулькевичи 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Гулькевичи/Формуляр СТГ-1 Гулькевичи 2026.docx",
+  "filledPath": "docs/generated/Гулькевичи/Формуляр СТГ-1 Гулькевичи 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Еремизино-Борисовская",
@@ -145,7 +193,16 @@
   ],
   "serialsText": "211882",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "211882",
+    "path": "docs/generated/Еремизино-Борисовская/Формуляр СТГ-1 Еремизино-Борисовская 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Еремизино-Борисовская/Формуляр СТГ-1 Еремизино-Борисовская 2026.docx",
+  "filledPath": "docs/generated/Еремизино-Борисовская/Формуляр СТГ-1 Еремизино-Борисовская 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Еремизино-Борисовская",
@@ -159,7 +216,16 @@
   ],
   "serialsText": "863",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "863",
+    "path": "docs/generated/Еремизино-Борисовская/Формуляр СТМ-10 Еремизино-Борисовская зав.863 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Еремизино-Борисовская/Формуляр СТМ-10 Еремизино-Борисовская зав.863 2026.docx",
+  "filledPath": "docs/generated/Еремизино-Борисовская/Формуляр СТМ-10 Еремизино-Борисовская зав.863 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Ильинская",
@@ -173,7 +239,16 @@
   ],
   "serialsText": "2880",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "2880",
+    "path": "docs/generated/Ильинская/Формуляр СТГ-1 Ильинская 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Ильинская/Формуляр СТГ-1 Ильинская 2026.docx",
+  "filledPath": "docs/generated/Ильинская/Формуляр СТГ-1 Ильинская 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Ильинская",
@@ -187,7 +262,16 @@
   ],
   "serialsText": "256",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "256",
+    "path": "docs/generated/Ильинская/Формуляр СТМ-10 Ильинская зав.256 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Ильинская/Формуляр СТМ-10 Ильинская зав.256 2026.docx",
+  "filledPath": "docs/generated/Ильинская/Формуляр СТМ-10 Ильинская зав.256 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Кропоткин",
@@ -201,7 +285,16 @@
   ],
   "serialsText": "4427",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "4427",
+    "path": "docs/generated/Кропоткин/Формуляр СТГ-1 Кропоткин 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Кропоткин/Формуляр СТГ-1 Кропоткин 2026.docx",
+  "filledPath": "docs/generated/Кропоткин/Формуляр СТГ-1 Кропоткин 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Ловлинская",
@@ -217,7 +310,16 @@
   ],
   "serialsText": "7074, 2845, 4560",
   "devices": 3,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "7074, 2845, 4560",
+    "path": "docs/generated/Ловлинская/Формуляр СТГ-1 Ловлинская 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Ловлинская/Формуляр СТГ-1 Ловлинская 2026.docx",
+  "filledPath": "docs/generated/Ловлинская/Формуляр СТГ-1 Ловлинская 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Ловлинская",
@@ -231,7 +333,16 @@
   ],
   "serialsText": "867",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "867",
+    "path": "docs/generated/Ловлинская/Формуляр СТМ-10 Ловлинская зав.867 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Ловлинская/Формуляр СТМ-10 Ловлинская зав.867 2026.docx",
+  "filledPath": "docs/generated/Ловлинская/Формуляр СТМ-10 Ловлинская зав.867 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Малороссийская",
@@ -247,7 +358,8 @@
   ],
   "serialsText": "16935, 21520, 16924",
   "devices": 3,
-  "toCount": 12
+  "toCount": 12,
+  "hidden": true
  },
  {
   "grs": "Малороссийская",
@@ -261,7 +373,16 @@
   ],
   "serialsText": "7074",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "7074",
+    "path": "docs/generated/Малороссийская/Формуляр СТГ-1 Малороссийская 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Малороссийская/Формуляр СТГ-1 Малороссийская 2026.docx",
+  "filledPath": "docs/generated/Малороссийская/Формуляр СТГ-1 Малороссийская 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Незамаевская",
@@ -277,7 +398,8 @@
   ],
   "serialsText": "16925, 16946, 16923",
   "devices": 3,
-  "toCount": 12
+  "toCount": 12,
+  "hidden": true
  },
  {
   "grs": "Незамаевская",
@@ -291,7 +413,16 @@
   ],
   "serialsText": "7071",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "7071",
+    "path": "docs/generated/Незамаевская/Формуляр СТГ-1 Незамаевская 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Незамаевская/Формуляр СТГ-1 Незамаевская 2026.docx",
+  "filledPath": "docs/generated/Незамаевская/Формуляр СТГ-1 Незамаевская 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Новолеушковская",
@@ -305,7 +436,16 @@
   ],
   "serialsText": "4504",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "4504",
+    "path": "docs/generated/Новолеушковская/Формуляр СТГ-1 Новолеушковская 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Новолеушковская/Формуляр СТГ-1 Новолеушковская 2026.docx",
+  "filledPath": "docs/generated/Новолеушковская/Формуляр СТГ-1 Новолеушковская 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Новолеушковская",
@@ -319,7 +459,16 @@
   ],
   "serialsText": "868",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "868",
+    "path": "docs/generated/Новолеушковская/Формуляр СТМ-10 Новолеушковская зав.868 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Новолеушковская/Формуляр СТМ-10 Новолеушковская зав.868 2026.docx",
+  "filledPath": "docs/generated/Новолеушковская/Формуляр СТМ-10 Новолеушковская зав.868 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Новопавловская",
@@ -333,7 +482,16 @@
   ],
   "serialsText": "4377",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "4377",
+    "path": "docs/generated/Новопавловская/Формуляр СТГ-1 Новопавловская 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Новопавловская/Формуляр СТГ-1 Новопавловская 2026.docx",
+  "filledPath": "docs/generated/Новопавловская/Формуляр СТГ-1 Новопавловская 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Новопавловская",
@@ -347,7 +505,16 @@
   ],
   "serialsText": "1647",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "1647",
+    "path": "docs/generated/Новопавловская/Формуляр СТМ-10 Новопавловская зав.1647 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Новопавловская/Формуляр СТМ-10 Новопавловская зав.1647 2026.docx",
+  "filledPath": "docs/generated/Новопавловская/Формуляр СТМ-10 Новопавловская зав.1647 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Новопокровская",
@@ -363,7 +530,8 @@
   ],
   "serialsText": "16913, 21521, 16950",
   "devices": 3,
-  "toCount": 12
+  "toCount": 12,
+  "hidden": true
  },
  {
   "grs": "Новопокровская",
@@ -377,7 +545,16 @@
   ],
   "serialsText": "4369",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "4369",
+    "path": "docs/generated/Новопокровская/Формуляр СТГ-1 Новопокровская 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Новопокровская/Формуляр СТГ-1 Новопокровская 2026.docx",
+  "filledPath": "docs/generated/Новопокровская/Формуляр СТГ-1 Новопокровская 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Новоукраинская",
@@ -391,7 +568,8 @@
   ],
   "serialsText": "5500",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "hidden": true
  },
  {
   "grs": "Новоукраинская",
@@ -405,7 +583,8 @@
   ],
   "serialsText": "3894",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "hidden": true
  },
  {
   "grs": "Новоукраинская",
@@ -419,7 +598,16 @@
   ],
   "serialsText": "1733",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "1733",
+    "path": "docs/generated/Новоукраинская/Формуляр СТМ-10 Новоукраинская зав.1733 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Новоукраинская/Формуляр СТМ-10 Новоукраинская зав.1733 2026.docx",
+  "filledPath": "docs/generated/Новоукраинская/Формуляр СТМ-10 Новоукраинская зав.1733 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Отрадная",
@@ -433,7 +621,16 @@
   ],
   "serialsText": "4391",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "4391",
+    "path": "docs/generated/Отрадная/Формуляр СТГ-1 Отрадная 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Отрадная/Формуляр СТГ-1 Отрадная 2026.docx",
+  "filledPath": "docs/generated/Отрадная/Формуляр СТГ-1 Отрадная 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Отрадная",
@@ -447,7 +644,16 @@
   ],
   "serialsText": "398",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "398",
+    "path": "docs/generated/Отрадная/Формуляр СТМ-10 Отрадная зав.398 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Отрадная/Формуляр СТМ-10 Отрадная зав.398 2026.docx",
+  "filledPath": "docs/generated/Отрадная/Формуляр СТМ-10 Отрадная зав.398 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Привольный",
@@ -461,7 +667,16 @@
   ],
   "serialsText": "456",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "456",
+    "path": "docs/generated/Привольный/Формуляр СТГ-1 Привольный 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Привольный/Формуляр СТГ-1 Привольный 2026.docx",
+  "filledPath": "docs/generated/Привольный/Формуляр СТГ-1 Привольный 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Прогресс",
@@ -476,7 +691,8 @@
   ],
   "serialsText": "50919, 51747",
   "devices": 2,
-  "toCount": 12
+  "toCount": 12,
+  "hidden": true
  },
  {
   "grs": "Прогресс",
@@ -490,7 +706,16 @@
   ],
   "serialsText": "2847",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "2847",
+    "path": "docs/generated/Прогресс/Формуляр СТГ-1 Прогресс 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Прогресс/Формуляр СТГ-1 Прогресс 2026.docx",
+  "filledPath": "docs/generated/Прогресс/Формуляр СТГ-1 Прогресс 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Северный",
@@ -507,7 +732,8 @@
   ],
   "serialsText": "20797, 20818, 20756, 20752",
   "devices": 4,
-  "toCount": 12
+  "toCount": 12,
+  "hidden": true
  },
  {
   "grs": "Северный",
@@ -521,7 +747,16 @@
   ],
   "serialsText": "4501",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "4501",
+    "path": "docs/generated/Северный/Формуляр СТГ-1 Северный 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Северный/Формуляр СТГ-1 Северный 2026.docx",
+  "filledPath": "docs/generated/Северный/Формуляр СТГ-1 Северный 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Тихорецк",
@@ -535,22 +770,62 @@
   ],
   "serialsText": "4813",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "4813",
+    "path": "docs/generated/Тихорецк/Формуляр СТГ-1 Тихорецк 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Тихорецк/Формуляр СТГ-1 Тихорецк 2026.docx",
+  "filledPath": "docs/generated/Тихорецк/Формуляр СТГ-1 Тихорецк 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Тихорецк",
   "system": "СТМ-10",
   "kind": "formulary",
-  "title": "Формуляр СТМ-10",
-  "file": "docs/formulars/Тихорецк/СТМ-10 Тихорецк 205, 869.docx",
-  "name": "СТМ-10 Тихорецк 205, 869.docx",
+  "title": "СТМ-10 205",
+  "file": "docs/formulars/Тихорецк/СТМ-10 Тихорецк 205.docx",
+  "name": "СТМ-10 Тихорецк 205.docx",
   "serials": [
-   "205",
+   "205"
+  ],
+  "serialsText": "205, 869",
+  "devices": 2,
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "205",
+    "path": "docs/generated/Тихорецк/Формуляр СТМ-10 Тихорецк зав.205 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Тихорецк/Формуляр СТМ-10 Тихорецк зав.205 2026.docx",
+  "filledPath": "docs/generated/Тихорецк/Формуляр СТМ-10 Тихорецк зав.205 2026.docx",
+  "filledKind": "form"
+ },
+ {
+  "grs": "Тихорецк",
+  "system": "СТМ-10",
+  "kind": "formulary",
+  "title": "СТМ-10 869",
+  "file": "docs/formulars/Тихорецк/СТМ-10 Тихорецк 869.docx",
+  "name": "СТМ-10 Тихорецк 869.docx",
+  "serials": [
    "869"
   ],
   "serialsText": "205, 869",
   "devices": 2,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "869",
+    "path": "docs/generated/Тихорецк/Формуляр СТМ-10 Тихорецк зав.869 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Тихорецк/Формуляр СТМ-10 Тихорецк зав.869 2026.docx",
+  "filledPath": "docs/generated/Тихорецк/Формуляр СТМ-10 Тихорецк зав.869 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Туркино",
@@ -567,7 +842,8 @@
   ],
   "serialsText": "24641, 24692, 24685, 24686",
   "devices": 4,
-  "toCount": 12
+  "toCount": 12,
+  "hidden": true
  },
  {
   "grs": "Туркино",
@@ -581,7 +857,16 @@
   ],
   "serialsText": "4224",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "4224",
+    "path": "docs/generated/Туркино/Формуляр СТГ-1 Туркино 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Туркино/Формуляр СТГ-1 Туркино 2026.docx",
+  "filledPath": "docs/generated/Туркино/Формуляр СТГ-1 Туркино 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Центральный",
@@ -595,21 +880,61 @@
   ],
   "serialsText": "4830",
   "devices": 1,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "4830",
+    "path": "docs/generated/Центральный/Формуляр СТГ-1 Центральный 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Центральный/Формуляр СТГ-1 Центральный 2026.docx",
+  "filledPath": "docs/generated/Центральный/Формуляр СТГ-1 Центральный 2026.docx",
+  "filledKind": "form"
  },
  {
   "grs": "Центральный",
   "system": "СТМ-10",
   "kind": "formulary",
-  "title": "Формуляр СТМ-10",
-  "file": "docs/formulars/Центральный/СТМ-10 Центральный 2254, 288.docx",
-  "name": "СТМ-10 Центральный 2254, 288.docx",
+  "title": "СТМ-10 2254",
+  "file": "docs/formulars/Центральный/СТМ-10 Центральный 2254.docx",
+  "name": "СТМ-10 Центральный 2254.docx",
   "serials": [
-   "2254",
+   "2254"
+  ],
+  "serialsText": "2254, 288",
+  "devices": 2,
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "2254",
+    "path": "docs/generated/Центральный/Формуляр СТМ-10 Центральный зав.2254 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Центральный/Формуляр СТМ-10 Центральный зав.2254 2026.docx",
+  "filledPath": "docs/generated/Центральный/Формуляр СТМ-10 Центральный зав.2254 2026.docx",
+  "filledKind": "form"
+ },
+ {
+  "grs": "Центральный",
+  "system": "СТМ-10",
+  "kind": "formulary",
+  "title": "СТМ-10 288",
+  "file": "docs/formulars/Центральный/СТМ-10 Центральный 288.docx",
+  "name": "СТМ-10 Центральный 288.docx",
+  "serials": [
    "288"
   ],
   "serialsText": "2254, 288",
   "devices": 2,
-  "toCount": 12
+  "toCount": 12,
+  "filledFiles": [
+   {
+    "serial": "288",
+    "path": "docs/generated/Центральный/Формуляр СТМ-10 Центральный зав.288 2026.docx"
+   }
+  ],
+  "filled": "docs/generated/Центральный/Формуляр СТМ-10 Центральный зав.288 2026.docx",
+  "filledPath": "docs/generated/Центральный/Формуляр СТМ-10 Центральный зав.288 2026.docx",
+  "filledKind": "form"
  }
 ]

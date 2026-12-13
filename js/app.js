@@ -2196,75 +2196,61 @@
 
     /* актуальный список актов: с сервера (папка) + локальные */
     loadActsFromServer: function () {
+      var local = App.isLocalServer();
+
       return Promise.all([
         // реальное содержимое папки (локальный сервер)
         fetch('/api/list-acts', { cache: 'no-cache' })
           .then(function (r) { return r.ok ? r.json() : null; })
           .catch(function () { return null; }),
-        // реестр файлов на сервере (для интернет-сайта)
+        // реестр файлов (для интернет-сайта)
         fetch('created_acts.json', { cache: 'no-cache' })
           .then(function (r) { return r.ok ? r.json() : []; })
           .catch(function () { return []; }),
         fetch('act_objects.json', { cache: 'no-cache' })
           .then(function (r) { return r.ok ? r.json() : {}; })
           .catch(function () { return {}; }),
-        // акты, созданные в облаке (интернет/приложение)
-        (typeof ActsCloud !== 'undefined' && ActsCloud.list)
+        // акты на устройстве (интернет / приложение)
+        (!local && typeof ActsCloud !== 'undefined' && ActsCloud.list)
           ? ActsCloud.list().catch(function () { return []; })
           : Promise.resolve([])
       ]).then(function (res) {
         var fromServer = res[0];
         var base = res[1] || [];
         var objects = res[2] || {};
-        var cloud = res[3] || [];
+        var device = res[3] || [];
 
-        // основа — реальные файлы, если сервер ответил
-        var files;
+        var files = [];
 
-        if (Array.isArray(fromServer)) {
-          files = fromServer.slice();
-        } else {
-          files = base.slice();
-        }
-
-        // отмечаем существующие
-        var seen = {};
-        files.forEach(function (x) { seen[App.actKey(x)] = 1; });
-
-        // акты из облака: показываем, даже если файла ещё нет
-        cloud.forEach(function (x) {
-          if (!x.file || !x.grs) return;
-          var k = App.actKey(x);
-          if (seen[k]) return;
-          seen[k] = 1;
-          files.push({
-            grs: x.grs,
-            system: x.system,
-            month: x.month,
-            year: x.year,
-            file: x.file,
-            how: 'облако',
-            cloud: true,
-            storagePath: x.path || ''
-          });
-        });
-
-        // локальные записи добавляем только если файла нет в списке сервера
-        // (они должны совпадать с реальными файлами)
-        var local = App.getCreatedActs();
-
-        local.forEach(function (x) {
-          var k = App.actKey(x);
-
-          // файл есть на сервере — берём серверную версию
-          var has = files.some(function (y) {
-            return App.actKey(y) === k && y.file === x.file;
-          });
-
-          if (!has && !Array.isArray(fromServer)) {
-            files.push(x);
+        if (local) {
+          // ЛОКАЛЬНЫЙ САЙТ: только реальные файлы из папки
+          // если сервер не ответил — пусто (не показываем фантомные акты)
+          if (Array.isArray(fromServer)) {
+            files = fromServer.slice();
           }
-        });
+        } else {
+          // ИНТЕРНЕТ / ПРИЛОЖЕНИЕ: реестр + устройство
+          files = base.slice();
+
+          var seen0 = {};
+          files.forEach(function (x) { seen0[App.actKey(x) + '|' + x.file] = 1; });
+
+          device.forEach(function (x) {
+            if (!x.file || !x.grs) return;
+            var k = App.actKey(x) + '|' + x.file;
+            if (seen0[k]) return;
+            seen0[k] = 1;
+            files.push({
+              grs: x.grs,
+              system: x.system,
+              month: x.month,
+              year: x.year,
+              file: x.file,
+              how: 'устройство',
+              device: true
+            });
+          });
+        }
 
         return { acts: files, objects: objects };
       });
@@ -3478,7 +3464,7 @@
     /* ============================================================
        ФОРМУЛЯР (из данных)
        ============================================================ */
-    openFormulary: function (grs, system) {
+    openFormulary: function (grs, system, path) {
       var records = [];
 
       Api.to.list().then(function (rows) {
@@ -3512,11 +3498,424 @@
             });
 
             document.getElementById('fmDocx').addEventListener('click', function () {
+              // скачиваем фактический файл из «Создано из сайта»
+              if (path) {
+                return App.downloadFilledDocx(path);
+              }
               App.downloadFormulary(grs, system, devices, recs);
             });
           }
         });
       }
+    },
+
+    /* ============================================================
+       ЖУРНАЛ ОПС / ИТСО / ППЗ — просмотр как формуляр СТГ-1
+       ============================================================ */
+    JOURNAL_META: {
+      ops: {
+        title: 'ЖУРНАЛ',
+        sub: 'учёта работ по техническому обслуживанию и планово-предупредительному ' +
+             'ремонту автоматических систем пожарной сигнализации (ОПС)',
+        types: ['АСПС', 'СОУЭ'],
+        system: 'Пожарная сигнализация',
+        ppr: 'пожарной'
+      },
+      itso: {
+        title: 'ЖУРНАЛ',
+        sub: 'учёта работ по техническому обслуживанию и планово-предупредительному ' +
+             'ремонту инженерно-технических средств охраны (ИТСО)',
+        types: ['ИТСО'],
+        system: 'ИТСО',
+        ppr: 'пожарной'
+      },
+      ppz: {
+        title: 'ЖУРНАЛ',
+        sub: 'эксплуатации систем противопожарной защиты (АСПС и СОУЭ)',
+        types: ['АСПС', 'СОУЭ'],
+        system: 'Пожарная сигнализация',
+        ppr: 'пожарной'
+      }
+    },
+
+    openJournalView: function (grs, kind, path) {
+      var meta = App.JOURNAL_META[kind] || App.JOURNAL_META.ops;
+
+      var records = (App.getJournalRecords ? App.getJournalRecords(kind) : [])
+        .filter(function (r) { return !grs || r.grs === grs; });
+
+      // хронологически
+      records.sort(function (a, b) {
+        return String(a.date || '').localeCompare(String(b.date || ''));
+      });
+
+      var h = '<div class="form-page">' +
+        '<div class="form-head">' +
+        '<div class="form-org">Березанское ЛПУМГ · ООО «Газпром трансгаз Краснодар»</div>' +
+        '<h1>' + meta.title + '</h1>' +
+        '<div class="form-sub">' + esc(meta.sub) + '</div>' +
+        '<div class="form-grs">ГРС ' + esc(grs) + '</div>' +
+        '<div class="form-year">' + new Date().getFullYear() + ' г.</div>' +
+        '</div>';
+
+      // ---- типы приборов ----
+      h += '<div class="form-section">' +
+        '<div class="form-label">Типы приборов</div>' +
+        '<table class="form-table"><thead><tr>' +
+        '<th style="width:8%">№</th>' +
+        '<th style="width:52%">Тип</th>' +
+        '<th style="width:40%">Система</th>' +
+        '</tr></thead><tbody>';
+
+      meta.types.forEach(function (t, i) {
+        h += '<tr>' +
+          '<td>' + (i + 1) + '</td>' +
+          '<td><strong>' + esc(t) + '</strong></td>' +
+          '<td>' + esc(meta.system) + '</td>' +
+          '</tr>';
+      });
+
+      h += '</tbody></table></div>';
+
+      // ---- таблица ТО ----
+      h += '<div class="form-section">' +
+        '<div class="form-label">Учёт технического обслуживания</div>' +
+        '<table class="form-table"><thead><tr>' +
+        '<th style="width:6%">№</th>' +
+        '<th style="width:15%">Дата</th>' +
+        '<th style="width:25%">Вид ТО</th>' +
+        '<th style="width:30%">Содержание работ</th>' +
+        '<th style="width:24%">Кто провёл</th>' +
+        '</tr></thead><tbody>';
+
+      if (records.length) {
+        records.forEach(function (r, i) {
+          var month = 1;
+          var mm = /^(\d{4})-(\d{2})/.exec(String(r.date || ''));
+          if (mm) month = parseInt(mm[2], 10);
+
+          var kindText = '';
+          if (typeof ToPhrase !== 'undefined' && ToPhrase.toKindFor) {
+            var ks = ToPhrase.toKindFor(grs, r.system || meta.system, month);
+            if (ks && ks.length) {
+              kindText = ks.map(function (k) {
+                return (ToPhrase.TO_LABEL && ToPhrase.TO_LABEL[k]) || k;
+              }).join(', ');
+            }
+          }
+
+          h += '<tr>' +
+            '<td>' + (i + 1) + '</td>' +
+            '<td>' + esc(App.fmtRuDate(r.date)) + '</td>' +
+            '<td>' + esc(kindText || '—') + '</td>' +
+            '<td>' + esc(r.works || 'Работы выполнены согласно регламенту. ' +
+                                     'Замечаний нет') + '</td>' +
+            '<td>' + esc(r.who || '') + '</td>' +
+            '</tr>';
+        });
+      } else {
+        h += '<tr><td colspan="5" style="text-align:center;color:#888">' +
+          'записей о ТО нет</td></tr>';
+      }
+
+      h += '</tbody></table></div>' +
+        '<div class="form-foot">Сформирован: ' +
+        new Date().toLocaleString('ru-RU') + '</div></div>';
+
+      var footer = '<button class="btn btn-ghost" id="jvClose">Закрыть</button>';
+
+      if (path) {
+        footer += '<button class="btn btn-ghost" id="jvDocx">Скачать DOCX</button>';
+      }
+
+      footer += '<button class="btn btn-primary" id="jvPrint">Печать</button>';
+
+      App.openModal({
+        title: meta.title.charAt(0) + meta.title.slice(1).toLowerCase() +
+               ' — ' + grs,
+        body: '<div class="formulary-wrap">' + h + '</div>',
+        wide: true,
+        footer: footer,
+        after: function () {
+          document.getElementById('jvClose')
+            .addEventListener('click', App.closeModal);
+
+          document.getElementById('jvPrint')
+            .addEventListener('click', function () { window.print(); });
+
+          var btn = document.getElementById('jvDocx');
+          if (btn) {
+            btn.addEventListener('click', function () {
+              App.downloadFilledDocx(path);
+            });
+          }
+        }
+      });
+    },
+
+    /* '2026-03-15' -> '15.03.2026' */
+    fmtRuDate: function (d) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ''));
+      if (m) return m[3] + '.' + m[2] + '.' + m[1];
+      return String(d || '');
+    },
+
+    /* ---------- скачать фактический DOCX из «Создано из сайта» ---------- */
+    downloadFilledDocx: function (path) {
+      var name = String(path || '').split('/').pop();
+
+      if (!path) {
+        return App.toast('Файл не найден', 'error');
+      }
+
+      fetch(path, { cache: 'no-cache' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('файл не найден');
+          return r.blob();
+        })
+        .then(function (blob) {
+          if (typeof ActPDF !== 'undefined' && ActPDF.save) {
+            ActPDF.save(blob, name);
+          } else {
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = name;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+          }
+          App.toast('Скачиваю ' + name, 'success');
+        })
+        .catch(function (e) {
+          App.toast('Не удалось скачать: ' + e.message, 'error');
+        });
+    },
+
+    /* ============================================================
+       ЗАПОЛНЕННЫЙ ЖУРНАЛ ИЗ «СОЗДАНО ИЗ САЙТА»
+       ============================================================ */
+    openFilledJournal: function (grs, kind, system, path, files) {
+      var KIND_NAMES = {
+        ops: 'Журнал ОПС',
+        itso: 'Журнал ИТСО',
+        ppz: 'Журнал ППЗ',
+        stm: 'Формуляр СТМ-10',
+        gas: 'Журнал газоанализаторов'
+      };
+
+      var title = KIND_NAMES[kind] || 'Журнал';
+
+      if (kind === 'form' && system) {
+        title = 'Формуляр ' + system;
+      }
+
+      // несколько файлов (несколько приборов) — показываем все
+      if (files && files.length) {
+        var rows = files.map(function (f) {
+          return {
+            grs: grs,
+            kind: kind,
+            file: String(f.path).split('/').pop(),
+            path: f.path,
+            serial: f.serial || ''
+          };
+        });
+        return App.renderFilledJournal(grs, title, rows, system);
+      }
+
+      // путь уже известен из journals.json
+      if (path) {
+        return App.renderFilledJournal(grs, title, [{
+          grs: grs, kind: kind, file: path.split('/').pop(), path: path
+        }], system);
+      }
+
+      // иначе ищем в индексе
+      fetch('generated_journals.json', { cache: 'no-cache' })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .catch(function () { return []; })
+        .then(function (list) {
+          var rows = (list || []).filter(function (x) {
+            if (x.grs !== grs) return false;
+            if (kind === 'form') {
+              // формуляр — только по своей системе
+              if (x.kind !== 'stm') return false;
+              if (!system) return false;
+              var sys = String(system).split('/')[0].trim();
+              return String(x.file).indexOf(sys) >= 0 ||
+                     String(x.file).indexOf(String(system)) >= 0;
+            }
+            return x.kind === kind;
+          });
+
+          if (!rows.length) {
+            return App.toast('Заполненный документ не найден', 'error');
+          }
+
+          // если несколько (СТМ-10) — показываем все
+          App.renderFilledJournal(grs, title, rows, system);
+        });
+    },
+
+    renderFilledJournal: function (grs, title, rows, system) {
+      var body = '<div class="fj-wrap"><div class="fj-head">' +
+        '<div class="fj-title">' + esc(title) + '</div>' +
+        '<div class="fj-grs">' + esc(grs) + '</div>' +
+        (rows.length > 1
+          ? '<div class="fj-hint">Файлов: ' + rows.length + '</div>'
+          : '') +
+        '</div><div id="fjBody" class="fj-body">' +
+        '<div class="empty">Загрузка…</div></div></div>';
+
+      App.openModal({
+        title: title + ' — ' + grs,
+        body: body,
+        wide: true,
+        extraWide: true,
+        footer: '<button class="btn btn-ghost" id="fjClose">Закрыть</button>' +
+                '<button class="btn btn-ghost" id="fjDocx">' +
+                'Скачать DOCX</button>' +
+                '<button class="btn btn-primary" id="fjPrint">Печать</button>',
+        after: function () {
+          document.getElementById('fjClose')
+            .addEventListener('click', App.closeModal);
+
+          document.getElementById('fjPrint').addEventListener('click', function () {
+            App.printFilled(rows);
+          });
+
+          // скачать DOCX (только админ)
+          var docxBtn = document.getElementById('fjDocx');
+          if (docxBtn) {
+            docxBtn.addEventListener('click', function () {
+              App.downloadFilledDocx(rows[0].path);
+            });
+          }
+
+          // рендерим документы
+          App.renderFilledDocs(rows);
+        }
+      });
+    },
+
+    /* печать заполненного журнала с учётом ориентации */
+    printFilled: function (rows) {
+      var body = document.getElementById('fjBody');
+      var land = false;
+
+      if (typeof DocxRender !== 'undefined' && DocxRender.isLandscape) {
+        land = DocxRender.isLandscape(body);
+      }
+
+      // @page для печати
+      var old = document.getElementById('printOrientation');
+      if (old) old.remove();
+
+      var st = document.createElement('style');
+      st.id = 'printOrientation';
+      st.textContent = land
+        ? '@page { size: A4 landscape; margin: 6mm; }'
+        : '@page { size: A4 portrait; margin: 6mm; }';
+
+      document.head.appendChild(st);
+
+      window.print();
+
+      // через минуту возвращаем портрет
+      setTimeout(function () {
+        var x = document.getElementById('printOrientation');
+        if (x) x.remove();
+      }, 60000);
+    },
+
+    /* рендер DOCX как PDF-страниц */
+    renderFilledDocs: function (rows) {
+      var box = document.getElementById('fjBody');
+      if (!box) return;
+
+      if (typeof DocxRender === 'undefined' || !DocxRender.isReady()) {
+        box.innerHTML = '<div class="empty">Модуль просмотра не загружен</div>';
+        return;
+      }
+
+      box.innerHTML = '';
+
+      var chain = Promise.resolve();
+
+      rows.forEach(function (r) {
+        chain = chain.then(function () {
+          return fetch(r.path, { cache: 'no-cache' })
+            .then(function (resp) {
+              if (!resp.ok) throw new Error('файл не найден');
+              return resp.blob();
+            })
+            .then(function (blob) {
+              var page = document.createElement('div');
+              page.className = 'fj-page';
+              box.appendChild(page);
+
+              var label = document.createElement('div');
+              label.className = 'fj-label';
+              label.textContent = r.file;
+              box.appendChild(label);
+
+              return DocxRender.render(blob, page, { scale: 1 });
+            });
+        }).catch(function (e) {
+          var err = document.createElement('div');
+          err.className = 'empty';
+          err.textContent = r.file + ': ' + e.message;
+          box.appendChild(err);
+        });
+      });
+
+      return chain;
+    },
+
+    /* PDF из заполненных журналов */
+    filledJournalPdf: function (rows) {
+      var btn = document.getElementById('fjPdf');
+      if (btn) { btn.disabled = true; btn.textContent = 'Готовлю…'; }
+
+      var docs = [];
+      var chain = Promise.resolve();
+
+      rows.forEach(function (r) {
+        chain = chain.then(function () {
+          return fetch(r.path, { cache: 'no-cache' })
+            .then(function (resp) { return resp.blob(); })
+            .then(function (blob) {
+              docs.push({ blob: blob, name: r.file, type: 'docx' });
+            })
+            .catch(function () {});
+        });
+      });
+
+      chain.then(function () {
+        if (!docs.length) {
+          if (btn) { btn.disabled = false; btn.textContent = 'Скачать PDF'; }
+          return App.toast('Не удалось загрузить файлы', 'error');
+        }
+
+        if (typeof ActPDF === 'undefined' || !ActPDF.buildFromDocs) {
+          if (btn) { btn.disabled = false; btn.textContent = 'Скачать PDF'; }
+          return App.toast('Модуль PDF не загружен', 'error');
+        }
+
+        return ActPDF.buildFromDocs(docs, { scale: 2 })
+          .then(function (pdf) {
+            var name = rows[0].file.replace(/\.docx$/i, '.pdf');
+            ActPDF.save(pdf, name);
+            if (btn) { btn.disabled = false; btn.textContent = 'Скачать PDF'; }
+            App.toast('PDF готов: ' + name, 'success');
+          })
+          .catch(function (e) {
+            if (btn) { btn.disabled = false; btn.textContent = 'Скачать PDF'; }
+            App.toast('Ошибка: ' + e.message, 'error');
+          });
+      });
     },
 
     /* ---------- DOCX формуляра ---------- */
@@ -3966,6 +4365,68 @@
       var m = ActPeople.main('ppz');
       if (!m) return '';
       return [m.pos, m.fio].filter(Boolean).join(' ');
+    },
+
+    /* ============================================================
+       ЗАПИСЬ В DOCX-ЖУРНАЛЫ ПРИ ТО
+       ============================================================ */
+    fillJournalsDocs: function (grs, systems, date, who, oper, ppzWho) {
+      // только на локальном сервере (там файлы)
+      if (!App.isLocalServer()) {
+        return Promise.resolve({ written: [] });
+      }
+
+      var chain = Promise.resolve();
+      var written = [];
+
+      systems.forEach(function (system) {
+        chain = chain.then(function () {
+          return new Promise(function (resolve) {
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', '/api/fill-journal', true);
+            xhr.setRequestHeader('Content-Type', 'application/json');
+
+            xhr.onload = function () {
+              try {
+                var res = JSON.parse(xhr.responseText);
+                if (res && res.ok && res.written) {
+                  res.written.forEach(function (n) {
+                    if (written.indexOf(n) < 0) written.push(n);
+                  });
+                }
+              } catch (e) {}
+              resolve();
+            };
+
+            xhr.onerror = function () { resolve(); };
+
+            xhr.send(JSON.stringify({
+              grs: grs,
+              system: system,
+              date: date,
+              kinds: App.toKindsOf(grs, system, date),
+              who: who,
+              operator: oper,
+              whoPpz: ppzWho || ''
+            }));
+          });
+        });
+      });
+
+      return chain.then(function () {
+        return { written: written };
+      });
+    },
+
+    /* виды ТО для системы по дате */
+    toKindsOf: function (grs, system, date) {
+      if (typeof ToPhrase === 'undefined' || !ToPhrase.toKindFor) return [];
+
+      var month = 1;
+      var m = /^(\d{4})-(\d{2})/.exec(String(date || ''));
+      if (m) month = parseInt(m[2], 10);
+
+      return ToPhrase.toKindFor(grs, system, month) || [];
     },
 
     /* записи журнала ОПС/ИТСО */
@@ -5059,6 +5520,7 @@
       document.getElementById('modalFoot').innerHTML = cfg.footer || '';
 
       box.classList.toggle('wide', !!cfg.wide);
+      box.classList.toggle('extra-wide', !!cfg.extraWide);
       modal.classList.remove('hidden');
       document.body.classList.add('modal-open');
 

@@ -53,7 +53,11 @@
           storage_path: '',
           local: true,
           sort_order: j.sort || 10,
-          extra: !!j.extra
+          extra: !!j.extra,
+          // заполненный журнал из «Создано из сайта»
+          filled: j.filled || '',
+          filledKind: j.filledKind || '',
+          filledPath: j.filledPath || j.filled || ''
         });
       });
 
@@ -68,8 +72,17 @@
           storage_path: '',
           local: true,
           sort_order: 1,
-          serials: j.serialsText || '',
-          devices: j.devices || 0
+          serials: (function () {
+            var sl = j.serials || [];
+            if (typeof sl === 'string') sl = sl.split(',').map(function (v) { return v.trim(); });
+            return sl.length ? sl.join(', ') : (j.serialsText || '');
+          })(),
+          devices: j.devices || 0,
+          filled: j.filled || '',
+          filledPath: j.filled || '',
+          filledKind: j.filledKind || (j.filled ? 'form' : ''),
+          filledFiles: j.filledFiles || [],
+          hidden: !!j.hidden
         });
       });
 
@@ -119,6 +132,8 @@
   /* ---------- таблица журналов ---------- */
   function table(grs, isAdmin) {
     var rows = (cache || []).filter(function (j) {
+      // скрытые (ведутся в общем журнале) не показываем
+      if (j.hidden) return false;
       // журнал показывается, если он общий или относится к выбранной ГРС
       return !j.grs || !grs || j.grs === grs;
     }).sort(function (a, b) {
@@ -149,22 +164,21 @@
         ? Api.files.url(j.storage_path)
         : (j.file_path || '');
 
-      // формуляр открывается из данных (учитывает удалённые записи ТО)
+      // просмотр как у формуляра СТГ-1 (HTML), скачивание — DOCX
       var fileCell;
-      if (j.kind === 'ppz') {
-        var ppzN = 0;
-        if (typeof App !== 'undefined' && App.getJournalRecords) {
-          ppzN = App.getJournalRecords('ppz').filter(function (r) {
-            return r.grs === j.grs;
-          }).length;
-        }
-        fileCell = '<button class="btn btn-xs btn-primary jr-ppz" ' +
-          'data-grs="' + esc(j.grs) + '">Открыть' +
-          (ppzN ? ' (' + ppzN + ')' : '') + '</button>';
-      } else if (j.kind === 'formulary') {
+
+      if (j.kind === 'formulary') {
         fileCell = '<button class="btn btn-xs btn-primary jr-form" ' +
-          'data-grs="' + esc(j.grs) + '" data-sys="' + esc(j.system) + '">' +
-          'Открыть</button>';
+          'data-grs="' + esc(j.grs) + '" data-sys="' + esc(j.system) + '" ' +
+          'data-path="' + esc(j.filled || '') + '">Открыть</button>';
+      } else if (j.kind === 'ppz' || j.kind === 'journal') {
+        var kindId = j.kind === 'ppz' ? 'ppz'
+          : (String(j.system || '').toLowerCase().indexOf('итсо') >= 0
+              ? 'itso' : 'ops');
+
+        fileCell = '<button class="btn btn-xs btn-primary jr-view" ' +
+          'data-grs="' + esc(j.grs) + '" data-kind="' + kindId + '" ' +
+          'data-path="' + esc(j.filled || '') + '">Открыть</button>';
       } else if (hasFile) {
         fileCell = '<a href="' + esc(fileUrl) + '" data-title="' + esc(j.title) +
           '">Открыть</a>';
@@ -230,22 +244,27 @@
   function bind(box, grs, onChange) {
     if (!box) return;
 
-    // журналы ППЗ — окно с записями
-    Array.prototype.slice.call(box.querySelectorAll('.jr-ppz')).forEach(function (b) {
-      b.addEventListener('click', function () {
-        if (typeof App !== 'undefined' && App.openPPZ) {
-          App.openPPZ(b.getAttribute('data-grs'));
-        }
+    // журналы ОПС / ИТСО / ППЗ — просмотр как формуляр
+    Array.prototype.slice.call(box.querySelectorAll('.jr-view'))
+      .forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (typeof App !== 'undefined' && App.openJournalView) {
+            App.openJournalView(
+              b.getAttribute('data-grs'),
+              b.getAttribute('data-kind'),
+              b.getAttribute('data-path'));
+          }
+        });
       });
-    });
 
     // формуляры — открываем из данных
     Array.prototype.slice.call(box.querySelectorAll('.jr-form')).forEach(function (b) {
       b.addEventListener('click', function () {
         var g = b.getAttribute('data-grs');
-        var s = b.getAttribute('data-sys');
+        var sys = b.getAttribute('data-sys');
+        var path = b.getAttribute('data-path') || '';
         if (typeof App !== 'undefined' && App.openFormulary) {
-          App.openFormulary(g, s);
+          App.openFormulary(g, sys, path);
         }
       });
     });

@@ -7,7 +7,10 @@
   "file": "docs/journals/ops/Журнал ОПС Алексеевской.docx",
   "name": "Журнал ОПС Алексеевской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Алексеевская/Журнал ОПС Алексеевская 2026.docx",
+  "filledPath": "docs/generated/Алексеевская/Журнал ОПС Алексеевская 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -17,7 +20,10 @@
   "file": "docs/journals/ops/Журнал ОПС Белая глина.docx",
   "name": "Журнал ОПС Белая глина.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Белая Глина/Журнал ОПС Белая Глина 2026.docx",
+  "filledPath": "docs/generated/Белая Глина/Журнал ОПС Белая Глина 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -27,7 +33,10 @@
   "file": "docs/journals/ops/Журнал ОПС ВИР.docx",
   "name": "Журнал ОПС ВИР.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/ВИР/Журнал ОПС ВИР 2026.docx",
+  "filledPath": "docs/generated/ВИР/Журнал ОПС ВИР 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -37,7 +46,10 @@
   "file": "docs/journals/ops/Журнал ОПС Гулькевичи.docx",
   "name": "Журнал ОПС Гулькевичи.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Гулькевичи/Журнал ОПС Гулькевичи 2026.docx",
+  "filledPath": "docs/generated/Гулькевичи/Журнал ОПС Гулькевичи 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -47,7 +59,10 @@
   "file": "docs/journals/ops/Журнал ОПС Еремизино-Борисовской.docx",
   "name": "Журнал ОПС Еремизино-Борисовской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Еремизино-Борисовская/Журнал ОПС Еремизино-Борисовская 2026.docx",
+  "filledPath": "docs/generated/Еремизино-Борисовская/Журнал ОПС Еремизино-Борисовская 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -57,7 +72,10 @@
   "file": "docs/journals/ops/Журнал ОПС Ильинской.docx",
   "name": "Журнал ОПС Ильинской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Ильинская/Журнал ОПС Ильинская 2026.docx",
+  "filledPath": "docs/generated/Ильинская/Журнал ОПС Ильинская 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -67,7 +85,10 @@
   "file": "docs/journals/ops/Журнал ОПС Кропоткин.docx",
   "name": "Журнал ОПС Кропоткин.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Кропоткин/Журнал ОПС Кропоткин 2026.docx",
+  "filledPath": "docs/generated/Кропоткин/Журнал ОПС Кропоткин 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -77,7 +98,10 @@
   "file": "docs/journals/ops/Журнал ОПС Ловлинской.docx",
   "name": "Журнал ОПС Ловлинской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Ловлинская/Журнал ОПС Ловлинская 2026.docx",
+  "filledPath": "docs/generated/Ловлинская/Журнал ОПС Ловлинская 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -87,7 +111,10 @@
   "file": "docs/journals/ops/Журнал ОПС Малороссийской.docx",
   "name": "Журнал ОПС Малороссийской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Малороссийская/Журнал ОПС Малороссийская 2026.docx",
+  "filledPath": "docs/generated/Малороссийская/Журнал ОПС Малороссийская 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -97,7 +124,10 @@
   "file": "docs/journals/ops/Журнал ОПС Незамаевской.docx",
   "name": "Журнал ОПС Незамаевской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Незамаевская/Журнал ОПС Незамаевская 2026.docx",
+  "filledPath": "docs/generated/Незамаевская/Журнал ОПС Незамаевская 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -107,7 +137,10 @@
   "file": "docs/journals/ops/Журнал ОПС Новолеушковской.docx",
   "name": "Журнал ОПС Новолеушковской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Новолеушковская/Журнал ОПС Новолеушковская 2026.docx",
+  "filledPath": "docs/generated/Новолеушковская/Журнал ОПС Новолеушковская 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -117,7 +150,10 @@
   "file": "docs/journals/ops/Журнал ОПС Новопавловской.docx",
   "name": "Журнал ОПС Новопавловской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Новопавловская/Журнал ОПС Новопавловская 2026.docx",
+  "filledPath": "docs/generated/Новопавловская/Журнал ОПС Новопавловская 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -127,7 +163,10 @@
   "file": "docs/journals/ops/Журнал ОПС Новопокровской.docx",
   "name": "Журнал ОПС Новопокровской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Новопокровская/Журнал ОПС Новопокровская 2026.docx",
+  "filledPath": "docs/generated/Новопокровская/Журнал ОПС Новопокровская 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -137,7 +176,10 @@
   "file": "docs/journals/ops/Журнал ОПС Новоукраинской.docx",
   "name": "Журнал ОПС Новоукраинской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Новоукраинская/Журнал ОПС Новоукраинская 2026.docx",
+  "filledPath": "docs/generated/Новоукраинская/Журнал ОПС Новоукраинская 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -147,7 +189,10 @@
   "file": "docs/journals/ops/Журнал ОПС Отрадной.docx",
   "name": "Журнал ОПС Отрадной.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Отрадная/Журнал ОПС Отрадная 2026.docx",
+  "filledPath": "docs/generated/Отрадная/Журнал ОПС Отрадная 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -157,7 +202,10 @@
   "file": "docs/journals/ops/Журнал ОПС Прогресс.docx",
   "name": "Журнал ОПС Прогресс.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Прогресс/Журнал ОПС Прогресс 2026.docx",
+  "filledPath": "docs/generated/Прогресс/Журнал ОПС Прогресс 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -167,7 +215,10 @@
   "file": "docs/journals/ops/Журнал ОПС Северный.docx",
   "name": "Журнал ОПС Северный.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Северный/Журнал ОПС Северный 2026.docx",
+  "filledPath": "docs/generated/Северный/Журнал ОПС Северный 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -177,7 +228,10 @@
   "file": "docs/journals/ops/Журнал ОПС Тихорецк.docx",
   "name": "Журнал ОПС Тихорецк.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Тихорецк/Журнал ОПС Тихорецк 2026.docx",
+  "filledPath": "docs/generated/Тихорецк/Журнал ОПС Тихорецк 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -197,7 +251,10 @@
   "file": "docs/journals/ops/Журнал ОПС Туркино.docx",
   "name": "Журнал ОПС Туркино.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Туркино/Журнал ОПС Туркино 2026.docx",
+  "filledPath": "docs/generated/Туркино/Журнал ОПС Туркино 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -207,7 +264,10 @@
   "file": "docs/journals/ops/Журнал ОПС Центральный.docx",
   "name": "Журнал ОПС Центральный.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Центральный/Журнал ОПС Центральный 2026.docx",
+  "filledPath": "docs/generated/Центральный/Журнал ОПС Центральный 2026.docx",
+  "filledKind": "ops"
  },
  {
   "kind": "journal",
@@ -217,7 +277,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Алексеевской.docx",
   "name": "Журнал ИТСО Алексеевской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Алексеевская/Журнал ИТСО Алексеевская 2026.docx",
+  "filledPath": "docs/generated/Алексеевская/Журнал ИТСО Алексеевская 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -227,7 +290,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Белая глина.docx",
   "name": "Журнал ИТСО Белая глина.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Белая Глина/Журнал ИТСО Белая Глина 2026.docx",
+  "filledPath": "docs/generated/Белая Глина/Журнал ИТСО Белая Глина 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -237,7 +303,10 @@
   "file": "docs/journals/itso/Журнал ИТСО ВИР.docx",
   "name": "Журнал ИТСО ВИР.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/ВИР/Журнал ИТСО ВИР 2026.docx",
+  "filledPath": "docs/generated/ВИР/Журнал ИТСО ВИР 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -247,7 +316,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Гулькевичи.docx",
   "name": "Журнал ИТСО Гулькевичи.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Гулькевичи/Журнал ИТСО Гулькевичи 2026.docx",
+  "filledPath": "docs/generated/Гулькевичи/Журнал ИТСО Гулькевичи 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -257,7 +329,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Еремизино-Борисовской.docx",
   "name": "Журнал ИТСО Еремизино-Борисовской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Еремизино-Борисовская/Журнал ИТСО Еремизино-Борисовская 2026.docx",
+  "filledPath": "docs/generated/Еремизино-Борисовская/Журнал ИТСО Еремизино-Борисовская 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -267,7 +342,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Ильинской.docx",
   "name": "Журнал ИТСО Ильинской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Ильинская/Журнал ИТСО Ильинская 2026.docx",
+  "filledPath": "docs/generated/Ильинская/Журнал ИТСО Ильинская 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -277,7 +355,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Кропоткин.docx",
   "name": "Журнал ИТСО Кропоткин.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Кропоткин/Журнал ИТСО Кропоткин 2026.docx",
+  "filledPath": "docs/generated/Кропоткин/Журнал ИТСО Кропоткин 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -287,7 +368,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Ловлинской.docx",
   "name": "Журнал ИТСО Ловлинской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Ловлинская/Журнал ИТСО Ловлинская 2026.docx",
+  "filledPath": "docs/generated/Ловлинская/Журнал ИТСО Ловлинская 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -297,7 +381,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Малороссийской Доп..docx",
   "name": "Журнал ИТСО Малороссийской Доп..docx",
   "extra": true,
-  "sort": 11
+  "sort": 11,
+  "filled": "docs/generated/Малороссийская/Журнал ИТСО Малороссийская 2026.docx",
+  "filledPath": "docs/generated/Малороссийская/Журнал ИТСО Малороссийская 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -307,7 +394,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Незамаевской.docx",
   "name": "Журнал ИТСО Незамаевской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Незамаевская/Журнал ИТСО Незамаевская 2026.docx",
+  "filledPath": "docs/generated/Незамаевская/Журнал ИТСО Незамаевская 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -317,7 +407,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Новолеушковской Доп..docx",
   "name": "Журнал ИТСО Новолеушковской Доп..docx",
   "extra": true,
-  "sort": 11
+  "sort": 11,
+  "filled": "docs/generated/Новолеушковская/Журнал ИТСО Новолеушковская 2026.docx",
+  "filledPath": "docs/generated/Новолеушковская/Журнал ИТСО Новолеушковская 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -327,7 +420,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Новопавловской.docx",
   "name": "Журнал ИТСО Новопавловской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Новопавловская/Журнал ИТСО Новопавловская 2026.docx",
+  "filledPath": "docs/generated/Новопавловская/Журнал ИТСО Новопавловская 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -337,7 +433,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Новопокровской.docx",
   "name": "Журнал ИТСО Новопокровской.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Новопокровская/Журнал ИТСО Новопокровская 2026.docx",
+  "filledPath": "docs/generated/Новопокровская/Журнал ИТСО Новопокровская 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -347,7 +446,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Новоукраинской Доп..docx",
   "name": "Журнал ИТСО Новоукраинской Доп..docx",
   "extra": true,
-  "sort": 11
+  "sort": 11,
+  "filled": "docs/generated/Новоукраинская/Журнал ИТСО Новоукраинская 2026.docx",
+  "filledPath": "docs/generated/Новоукраинская/Журнал ИТСО Новоукраинская 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -357,7 +459,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Отрадной Доп.docx",
   "name": "Журнал ИТСО Отрадной Доп.docx",
   "extra": true,
-  "sort": 11
+  "sort": 11,
+  "filled": "docs/generated/Отрадная/Журнал ИТСО Отрадная 2026.docx",
+  "filledPath": "docs/generated/Отрадная/Журнал ИТСО Отрадная 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -367,7 +472,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Прогресс.docx",
   "name": "Журнал ИТСО Прогресс.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Прогресс/Журнал ИТСО Прогресс 2026.docx",
+  "filledPath": "docs/generated/Прогресс/Журнал ИТСО Прогресс 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -377,7 +485,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Северный.docx",
   "name": "Журнал ИТСО Северный.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Северный/Журнал ИТСО Северный 2026.docx",
+  "filledPath": "docs/generated/Северный/Журнал ИТСО Северный 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -387,7 +498,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Тихорецк.docx",
   "name": "Журнал ИТСО Тихорецк.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Тихорецк/Журнал ИТСО Тихорецк 2026.docx",
+  "filledPath": "docs/generated/Тихорецк/Журнал ИТСО Тихорецк 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -407,7 +521,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Туркино.docx",
   "name": "Журнал ИТСО Туркино.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Туркино/Журнал ИТСО Туркино 2026.docx",
+  "filledPath": "docs/generated/Туркино/Журнал ИТСО Туркино 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "journal",
@@ -417,7 +534,10 @@
   "file": "docs/journals/itso/Журнал ИТСО Центральный.docx",
   "name": "Журнал ИТСО Центральный.docx",
   "extra": false,
-  "sort": 10
+  "sort": 10,
+  "filled": "docs/generated/Центральный/Журнал ИТСО Центральный 2026.docx",
+  "filledPath": "docs/generated/Центральный/Журнал ИТСО Центральный 2026.docx",
+  "filledKind": "itso"
  },
  {
   "kind": "ppz",
@@ -427,7 +547,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Алексеевская.docx",
   "name": "Журнал ППЗ Алексеевская.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Алексеевская/Журнал ППЗ Алексеевская 2026.docx",
+  "filledPath": "docs/generated/Алексеевская/Журнал ППЗ Алексеевская 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -437,7 +560,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Белая Глина.docx",
   "name": "Журнал ППЗ Белая Глина.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Белая Глина/Журнал ППЗ Белая Глина 2026.docx",
+  "filledPath": "docs/generated/Белая Глина/Журнал ППЗ Белая Глина 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -447,7 +573,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ ВИР.docx",
   "name": "Журнал ППЗ ВИР.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/ВИР/Журнал ППЗ ВИР 2026.docx",
+  "filledPath": "docs/generated/ВИР/Журнал ППЗ ВИР 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -457,7 +586,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Гулькевичи.docx",
   "name": "Журнал ППЗ Гулькевичи.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Гулькевичи/Журнал ППЗ Гулькевичи 2026.docx",
+  "filledPath": "docs/generated/Гулькевичи/Журнал ППЗ Гулькевичи 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -467,7 +599,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Еремизино-Борисовская.docx",
   "name": "Журнал ППЗ Еремизино-Борисовская.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Еремизино-Борисовская/Журнал ППЗ Еремизино-Борисовская 2026.docx",
+  "filledPath": "docs/generated/Еремизино-Борисовская/Журнал ППЗ Еремизино-Борисовская 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -477,7 +612,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Ильинская.docx",
   "name": "Журнал ППЗ Ильинская.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Ильинская/Журнал ППЗ Ильинская 2026.docx",
+  "filledPath": "docs/generated/Ильинская/Журнал ППЗ Ильинская 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -487,7 +625,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Кропоткин.docx",
   "name": "Журнал ППЗ Кропоткин.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Кропоткин/Журнал ППЗ Кропоткин 2026.docx",
+  "filledPath": "docs/generated/Кропоткин/Журнал ППЗ Кропоткин 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -497,7 +638,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Ловлинская.docx",
   "name": "Журнал ППЗ Ловлинская.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Ловлинская/Журнал ППЗ Ловлинская 2026.docx",
+  "filledPath": "docs/generated/Ловлинская/Журнал ППЗ Ловлинская 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -507,7 +651,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Малороссийская.docx",
   "name": "Журнал ППЗ Малороссийская.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Малороссийская/Журнал ППЗ Малороссийская 2026.docx",
+  "filledPath": "docs/generated/Малороссийская/Журнал ППЗ Малороссийская 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -517,7 +664,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Незамаевская.docx",
   "name": "Журнал ППЗ Незамаевская.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Незамаевская/Журнал ППЗ Незамаевская 2026.docx",
+  "filledPath": "docs/generated/Незамаевская/Журнал ППЗ Незамаевская 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -527,7 +677,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Новолеушковская.docx",
   "name": "Журнал ППЗ Новолеушковская.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Новолеушковская/Журнал ППЗ Новолеушковская 2026.docx",
+  "filledPath": "docs/generated/Новолеушковская/Журнал ППЗ Новолеушковская 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -537,7 +690,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Новопавловская.docx",
   "name": "Журнал ППЗ Новопавловская.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Новопавловская/Журнал ППЗ Новопавловская 2026.docx",
+  "filledPath": "docs/generated/Новопавловская/Журнал ППЗ Новопавловская 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -547,7 +703,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Новопокровская.docx",
   "name": "Журнал ППЗ Новопокровская.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Новопокровская/Журнал ППЗ Новопокровская 2026.docx",
+  "filledPath": "docs/generated/Новопокровская/Журнал ППЗ Новопокровская 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -557,7 +716,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Новоукраинская.docx",
   "name": "Журнал ППЗ Новоукраинская.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Новоукраинская/Журнал ППЗ Новоукраинская 2026.docx",
+  "filledPath": "docs/generated/Новоукраинская/Журнал ППЗ Новоукраинская 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -567,7 +729,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Отрадная.docx",
   "name": "Журнал ППЗ Отрадная.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Отрадная/Журнал ППЗ Отрадная 2026.docx",
+  "filledPath": "docs/generated/Отрадная/Журнал ППЗ Отрадная 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -577,7 +742,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Прогресс.docx",
   "name": "Журнал ППЗ Прогресс.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Прогресс/Журнал ППЗ Прогресс 2026.docx",
+  "filledPath": "docs/generated/Прогресс/Журнал ППЗ Прогресс 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -587,7 +755,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Северный.docx",
   "name": "Журнал ППЗ Северный.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Северный/Журнал ППЗ Северный 2026.docx",
+  "filledPath": "docs/generated/Северный/Журнал ППЗ Северный 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -597,7 +768,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Тихорецк.docx",
   "name": "Журнал ППЗ Тихорецк.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Тихорецк/Журнал ППЗ Тихорецк 2026.docx",
+  "filledPath": "docs/generated/Тихорецк/Журнал ППЗ Тихорецк 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -617,7 +791,10 @@
   "file": "docs/journals/ppz/Журнал ППЗ Туркино.docx",
   "name": "Журнал ППЗ Туркино.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Туркино/Журнал ППЗ Туркино 2026.docx",
+  "filledPath": "docs/generated/Туркино/Журнал ППЗ Туркино 2026.docx",
+  "filledKind": "ppz"
  },
  {
   "kind": "ppz",
@@ -627,6 +804,139 @@
   "file": "docs/journals/ppz/Журнал ППЗ Центральный.docx",
   "name": "Журнал ППЗ Центральный.docx",
   "extra": false,
-  "sort": 5
+  "sort": 5,
+  "filled": "docs/generated/Центральный/Журнал ППЗ Центральный 2026.docx",
+  "filledPath": "docs/generated/Центральный/Журнал ППЗ Центральный 2026.docx",
+  "filledKind": "ppz"
+ },
+ {
+  "kind": "journal",
+  "system": "Газоанализаторы",
+  "grs": "Алексеевская",
+  "title": "Журнал газоанализаторов",
+  "file": "docs/generated/Алексеевская/Журнал газоанализаторов Алексеевская 2026.docx",
+  "name": "Журнал газоанализаторов Алексеевская 2026.docx",
+  "extra": false,
+  "sort": 20,
+  "filled": "docs/generated/Алексеевская/Журнал газоанализаторов Алексеевская 2026.docx",
+  "filledPath": "docs/generated/Алексеевская/Журнал газоанализаторов Алексеевская 2026.docx",
+  "filledKind": "gas"
+ },
+ {
+  "kind": "journal",
+  "system": "Газоанализаторы",
+  "grs": "Белая Глина",
+  "title": "Журнал газоанализаторов",
+  "file": "docs/generated/Белая Глина/Журнал газоанализаторов Белая Глина 2026.docx",
+  "name": "Журнал газоанализаторов Белая Глина 2026.docx",
+  "extra": false,
+  "sort": 20,
+  "filled": "docs/generated/Белая Глина/Журнал газоанализаторов Белая Глина 2026.docx",
+  "filledPath": "docs/generated/Белая Глина/Журнал газоанализаторов Белая Глина 2026.docx",
+  "filledKind": "gas"
+ },
+ {
+  "kind": "journal",
+  "system": "Газоанализаторы",
+  "grs": "Гулькевичи",
+  "title": "Журнал газоанализаторов",
+  "file": "docs/generated/Гулькевичи/Журнал газоанализаторов Гулькевичи 2026.docx",
+  "name": "Журнал газоанализаторов Гулькевичи 2026.docx",
+  "extra": false,
+  "sort": 20,
+  "filled": "docs/generated/Гулькевичи/Журнал газоанализаторов Гулькевичи 2026.docx",
+  "filledPath": "docs/generated/Гулькевичи/Журнал газоанализаторов Гулькевичи 2026.docx",
+  "filledKind": "gas"
+ },
+ {
+  "kind": "journal",
+  "system": "Газоанализаторы",
+  "grs": "Малороссийская",
+  "title": "Журнал газоанализаторов",
+  "file": "docs/generated/Малороссийская/Журнал газоанализаторов Малороссийская 2026.docx",
+  "name": "Журнал газоанализаторов Малороссийская 2026.docx",
+  "extra": false,
+  "sort": 20,
+  "filled": "docs/generated/Малороссийская/Журнал газоанализаторов Малороссийская 2026.docx",
+  "filledPath": "docs/generated/Малороссийская/Журнал газоанализаторов Малороссийская 2026.docx",
+  "filledKind": "gas"
+ },
+ {
+  "kind": "journal",
+  "system": "Газоанализаторы",
+  "grs": "Незамаевская",
+  "title": "Журнал газоанализаторов",
+  "file": "docs/generated/Незамаевская/Журнал газоанализаторов Незамаевская 2026.docx",
+  "name": "Журнал газоанализаторов Незамаевская 2026.docx",
+  "extra": false,
+  "sort": 20,
+  "filled": "docs/generated/Незамаевская/Журнал газоанализаторов Незамаевская 2026.docx",
+  "filledPath": "docs/generated/Незамаевская/Журнал газоанализаторов Незамаевская 2026.docx",
+  "filledKind": "gas"
+ },
+ {
+  "kind": "journal",
+  "system": "Газоанализаторы",
+  "grs": "Новопокровская",
+  "title": "Журнал газоанализаторов",
+  "file": "docs/generated/Новопокровская/Журнал газоанализаторов Новопокровская 2026.docx",
+  "name": "Журнал газоанализаторов Новопокровская 2026.docx",
+  "extra": false,
+  "sort": 20,
+  "filled": "docs/generated/Новопокровская/Журнал газоанализаторов Новопокровская 2026.docx",
+  "filledPath": "docs/generated/Новопокровская/Журнал газоанализаторов Новопокровская 2026.docx",
+  "filledKind": "gas"
+ },
+ {
+  "kind": "journal",
+  "system": "Газоанализаторы",
+  "grs": "Новоукраинская",
+  "title": "Журнал газоанализаторов",
+  "file": "docs/generated/Новоукраинская/Журнал газоанализаторов Новоукраинская 2026.docx",
+  "name": "Журнал газоанализаторов Новоукраинская 2026.docx",
+  "extra": false,
+  "sort": 20,
+  "filled": "docs/generated/Новоукраинская/Журнал газоанализаторов Новоукраинская 2026.docx",
+  "filledPath": "docs/generated/Новоукраинская/Журнал газоанализаторов Новоукраинская 2026.docx",
+  "filledKind": "gas"
+ },
+ {
+  "kind": "journal",
+  "system": "Газоанализаторы",
+  "grs": "Прогресс",
+  "title": "Журнал газоанализаторов",
+  "file": "docs/generated/Прогресс/Журнал газоанализаторов Прогресс 2026.docx",
+  "name": "Журнал газоанализаторов Прогресс 2026.docx",
+  "extra": false,
+  "sort": 20,
+  "filled": "docs/generated/Прогресс/Журнал газоанализаторов Прогресс 2026.docx",
+  "filledPath": "docs/generated/Прогресс/Журнал газоанализаторов Прогресс 2026.docx",
+  "filledKind": "gas"
+ },
+ {
+  "kind": "journal",
+  "system": "Газоанализаторы",
+  "grs": "Северный",
+  "title": "Журнал газоанализаторов",
+  "file": "docs/generated/Северный/Журнал газоанализаторов Северный 2026.docx",
+  "name": "Журнал газоанализаторов Северный 2026.docx",
+  "extra": false,
+  "sort": 20,
+  "filled": "docs/generated/Северный/Журнал газоанализаторов Северный 2026.docx",
+  "filledPath": "docs/generated/Северный/Журнал газоанализаторов Северный 2026.docx",
+  "filledKind": "gas"
+ },
+ {
+  "kind": "journal",
+  "system": "Газоанализаторы",
+  "grs": "Туркино",
+  "title": "Журнал газоанализаторов",
+  "file": "docs/generated/Туркино/Журнал газоанализаторов Туркино 2026.docx",
+  "name": "Журнал газоанализаторов Туркино 2026.docx",
+  "extra": false,
+  "sort": 20,
+  "filled": "docs/generated/Туркино/Журнал газоанализаторов Туркино 2026.docx",
+  "filledPath": "docs/generated/Туркино/Журнал газоанализаторов Туркино 2026.docx",
+  "filledKind": "gas"
  }
 ]

@@ -58,12 +58,37 @@
     }).then(function () {
       // фиксируем ширину страницы A4, чтобы не расползалось
       var pages = container.querySelectorAll('.docx-wrapper > section');
+
       Array.prototype.slice.call(pages).forEach(function (pg) {
         pg.style.boxShadow = '0 2px 10px rgba(0,0,0,.12)';
         pg.style.marginBottom = '14px';
+
+        // ориентация: если ширина больше высоты — альбомная
+        var w = pg.offsetWidth || parseInt(pg.style.width, 10) || 0;
+        var h = pg.offsetHeight || parseInt(pg.style.height, 10) || 0;
+
+        if (w > 0 && h > 0 && w > h) {
+          pg.classList.add('docx-landscape');
+          container.classList.add('has-landscape');
+        }
       });
+
       return container;
     });
+  }
+
+  /* ---------- документ горизонтальный? ---------- */
+  function isLandscape(container) {
+    if (!container) return false;
+    if (container.querySelector('.docx-landscape')) return true;
+
+    var pg = container.querySelector('.docx-wrapper > section');
+    if (!pg) return false;
+
+    var w = pg.offsetWidth || parseInt(pg.style.width, 10) || 0;
+    var h = pg.offsetHeight || parseInt(pg.style.height, 10) || 0;
+
+    return w > 0 && h > 0 && w > h;
   }
 
   /* ---------- рендер в скрытый контейнер и вернуть HTML ---------- */
@@ -125,6 +150,7 @@
   }
 
   global.DocxRender = {
+    isLandscape: isLandscape,
     isReady: isReady,
     render: render,
     renderToHtml: renderToHtml,

@@ -4006,3 +4006,101 @@ body.is-app .login-download {
   .ppz-table { font-size: 8pt; }
   .ppz-table tbody tr { height: 22px; }
 }
+/* ==================== ЗАПОЛНЕННЫЕ ЖУРНАЛЫ (PDF-вид) ==================== */
+
+.fj-wrap {
+  background: var(--grey-200);
+  padding: 14px;
+  max-height: 74vh;
+  overflow-y: auto;
+}
+
+.fj-head {
+  background: #fff;
+  padding: 12px 18px;
+  border-radius: 4px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.fj-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.fj-grs {
+  font-size: 12px;
+  color: var(--grey-600);
+  margin-top: 2px;
+}
+
+.fj-hint {
+  font-size: 11px;
+  color: var(--grey-500);
+  margin-top: 4px;
+}
+
+.fj-page {
+  background: #fff;
+  margin: 0 auto 14px;
+  box-shadow: 0 1px 6px rgba(0,0,0,.12);
+  width: 794px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.fj-label {
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--grey-500);
+  margin-bottom: 6px;
+}
+
+.fj-page .docx-wrapper {
+  background: #fff !important;
+  padding: 0 !important;
+}
+
+.fj-page .docx-wrapper > section.docx {
+  box-shadow: none !important;
+  margin: 0 !important;
+}
+
+@media print {
+  .fj-wrap { background: #fff; padding: 0; max-height: none; overflow: visible; }
+  .fj-head, .fj-label { display: none; }
+  .fj-page { box-shadow: none; margin: 0; page-break-after: always; }
+}
+
+/* ==================== АЛЬБОМНЫЕ (ГОРИЗОНТАЛЬНЫЕ) ДОКУМЕНТЫ ==================== */
+
+/* страница в альбомной ориентации */
+.fj-page section.docx-landscape {
+  width: 1123px !important;
+  max-width: 100%;
+}
+
+.fj-page:has(section.docx-landscape) {
+  width: 1123px;
+}
+
+/* окно пошире для горизонтальных журналов */
+.modal-box.extra-wide {
+  max-width: 1400px;
+  width: 96vw;
+}
+
+/* печать горизонтального журнала */
+@media print {
+  @page { size: A4 portrait; margin: 6mm; }
+
+  body.print-landscape { }
+  .fj-page section.docx-landscape {
+    width: 285mm !important;
+    page-break-after: always;
+  }
+  .fj-page:has(section.docx-landscape) {
+    width: 285mm;
+  }
+}
