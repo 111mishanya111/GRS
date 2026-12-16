@@ -4,11 +4,7 @@
   "date": "2026-12-16",
   "notes": "Тестовое обновление для проверки установки с телефона",
   "size": "219 МБ",
-  "chunks": [
-    "apk/lpumg-2.1-01.part",
-    "apk/lpumg-2.1-02.part",
-    "apk/lpumg-2.1-03.part",
-    "apk/lpumg-2.1-04.part"
-  ],
-  "download": ""
+  "download": "https://github.com/111mishanya111/GRS/releases/download/v2.1/Baza-LPUMG.apk",
+  "chunks": [],
+  "release": "https://github.com/111mishanya111/GRS/releases/tag/v2.1"
 }
