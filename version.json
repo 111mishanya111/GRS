@@ -1,14 +1,14 @@
 {
-  "code": 11,
-  "name": "2.0",
+  "code": 12,
+  "name": "2.1",
   "date": "2026-12-16",
-  "notes": "Сводка поверок; перечень ГРС; удаление из формуляров; XLSX в PDF; исправлена загрузка без облака",
+  "notes": "Тестовое обновление для проверки установки с телефона",
   "size": "219 МБ",
   "chunks": [
-    "apk/lpumg-2.0-01.part",
-    "apk/lpumg-2.0-02.part",
-    "apk/lpumg-2.0-03.part",
-    "apk/lpumg-2.0-04.part"
+    "apk/lpumg-2.1-01.part",
+    "apk/lpumg-2.1-02.part",
+    "apk/lpumg-2.1-03.part",
+    "apk/lpumg-2.1-04.part"
   ],
   "download": ""
 }
