@@ -120,6 +120,10 @@
       statCard('Приборов', c.poverka || DB.poverka.length) +
       statCard('Документов', c.svyazi || 0) +
       statCard('Актов', c.akty || 0) +
+      '</div>' +
+      '<div class="section-grid" style="margin-top:10px">' +
+      statCard('Просрочено приборов', expiringStats().expired) +
+      statCard('Поверка в следующем месяце', expiringStats().next) +
       '</div></div></div>' +
 
       syncCard +
@@ -145,6 +149,31 @@
       (typeof AppVersion !== 'undefined' ? AppVersion.cardHtml() : '') +
       '</div></div>';
   };
+
+  /* просроченные и с поверкой в следующем месяце */
+  function expiringStats() {
+    var expired = 0;
+    var next = 0;
+
+    var now = new Date();
+    var nm = now.getMonth() + 1;
+    var ny = now.getFullYear();
+    if (nm > 11) { nm = 0; ny++; }
+
+    (DB.poverka || []).forEach(function (p) {
+      var d = (typeof DataLoader !== 'undefined' && DataLoader.parseDate)
+        ? DataLoader.parseDate(p.valid) : null;
+      if (!d) return;
+
+      var today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (d < today) { expired++; return; }
+
+      if (d.getMonth() === nm && d.getFullYear() === ny) next++;
+    });
+
+    return { expired: expired, next: next };
+  }
 
   function statCard(label, value) {
     return '<div class="section-card" style="cursor:default;border-left-color:var(--accent)">' +
@@ -338,11 +367,33 @@
           });
       }
 
+      // правила «куда писать» должны быть загружены
+      var targetsOf = function (nm) {
+        return (typeof App !== 'undefined' && App.toTargets)
+          ? App.toTargets(nm) : [];
+      };
+
       var rows = systems.map(function (s, i) {
+        var name = esc(s.name);
+        var targets = targetsOf(s.name);
+
+        // галочки: одна на каждый журнал/формуляр/акт
+        var checks = targets.length
+          ? targets.map(function (t) {
+              return '<label class="to-tgt" style="display:block;' +
+                'font-size:11.5px;white-space:nowrap">' +
+                '<input type="checkbox" class="to-tgt-chk" ' +
+                'data-sys="' + name + '" data-tgt="' + esc(t) + '" checked> ' +
+                esc(t) + '</label>';
+            }).join('')
+          : '<span style="font-size:11px;color:var(--grey-400)">' +
+            'только акт вручную</span>';
+
         return '<tr>' +
-          '<td class="chk"><input type="checkbox" class="to-chk" data-sys="' + esc(s.name) + '"></td>' +
+          '<td class="chk"><input type="checkbox" class="to-chk" data-sys="' + name + '"></td>' +
           '<td>' + esc(s.name) + '</td>' +
-          '<td><span class="to-kind tag tag-grey" data-sys="' + esc(s.name) + '">…</span></td>' +
+          '<td><span class="to-kind tag tag-grey" data-sys="' + name + '">…</span></td>' +
+          '<td>' + checks + '</td>' +
           '<td class="num">' + esc(s.tk) + '</td>' +
           '</tr>';
       }).join('');
@@ -351,8 +402,12 @@
         '<div class="card-head"><div class="card-title">Системы автоматизации на этой ГРС</div></div>' +
         '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
         '<thead><tr><th class="chk">Отметка</th><th>Система автоматизации</th>' +
-        '<th>Вид ТО (по графику)</th><th class="num">Карт ТК</th></tr></thead>' +
-        '<tbody>' + rows + '</tbody></table></div></div></div>';
+        '<th>Вид ТО (по графику)</th>' +
+        '<th>Записать в</th>' +
+        '<th class="num">Карт ТК</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div></div>' +
+        '<div style="font-size:11.5px;color:var(--grey-500);padding:8px 12px">' +
+        'Снимите галочку, если запись в этот документ не нужна.</div></div>';
 
       formCard.style.display = 'block';
 
@@ -422,11 +477,40 @@
             ? document.getElementById('toPPZ').value : '';
           App._ppzWho = ppzWho;
 
+          // выбранные документы по каждой системе
+          var chosen = {};
+          Array.prototype.slice.call(
+            document.querySelectorAll('.to-tgt-chk:checked'))
+            .forEach(function (c) {
+              var sys = c.getAttribute('data-sys');
+              var tgt = c.getAttribute('data-tgt');
+              if (!chosen[sys]) chosen[sys] = [];
+              chosen[sys].push(tgt);
+            });
+
+          // системы, где выбрана запись в журнал/формуляр
+          var toJournal = checked.filter(function (sys) {
+            return (chosen[sys] || []).some(function (t) {
+              return t !== 'АКТ';
+            });
+          });
+
+          // системы, где выбран акт
+          var toAct = checked.filter(function (sys) {
+            return (chosen[sys] || []).indexOf('АКТ') >= 0;
+          });
+
           // автоматическая запись в формуляры и журналы
-          var extra = App.writeToJournals(g, checked, date, who, oper);
+          if (toJournal.length) {
+            App.writeToJournals(g, toJournal, date, who, oper);
+          }
 
           // запись в DOCX-журналы (локальный сервер)
-          App.fillJournalsDocs(g, checked, date, who, oper, ppzWho)
+          var chain = toJournal.length
+            ? App.fillJournalsDocs(g, toJournal, date, who, oper, ppzWho)
+            : Promise.resolve({ written: [] });
+
+          chain
             .then(function (res) {
               var names = (res && res.written) ? res.written : [];
               var msg = 'ТО проведено: ' + checked.length + ' систем';
@@ -436,11 +520,22 @@
               }
 
               App.toast(msg, 'success');
+
+              // акты — предложить заполнить
+              if (toAct.length) {
+                App.offerFillActs(g, toAct, date);
+              }
+
               renderToRecent();
             })
             .catch(function () {
               App.toast('ТО проведено: ' + checked.length + ' систем',
                         'success');
+
+              if (toAct.length) {
+                App.offerFillActs(g, toAct, date);
+              }
+
               renderToRecent();
             });
         }).catch(function (e) {
@@ -805,13 +900,21 @@
         '<div class="card-title">Инструкции по эксплуатации (' + instr.length + ')</div>' +
         '<span class="tag tag-green">PDF</span></div>' +
         '<div class="card-body tight"><div class="table-wrap"><table class="data">' +
-        '<thead><tr><th class="num">№</th><th>Инструкция</th><th>Открыть</th></tr></thead><tbody>';
+        '<thead><tr><th class="num">№</th><th>Инструкция</th>' +
+        '<th>Действия</th></tr></thead><tbody>';
       instr.forEach(function (nm, i) {
         var alt = 'Инструкция по эксплуатации  ' + nm + '.pdf';
         var real = (DB.instrFiles && DB.instrFiles[nm]) || alt;
+        var url = 'docs/instructions/' + encodeURIComponent(real);
+
         h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(nm) + '</td>' +
-          '<td>' + docLink('instructions/' + real,
-            'docs/instructions/' + encodeURIComponent(real)) + '</td></tr>';
+          '<td class="doc-actions">' +
+          '<button class="btn btn-xs btn-primary instr-open" ' +
+          'data-url="' + esc(url) + '" data-title="' + esc(nm) + '">' +
+          'Открыть</button> ' +
+          '<a class="btn btn-xs btn-ghost" href="' + esc(url) + '" ' +
+          'download="' + esc(real) + '">Скачать</a>' +
+          '</td></tr>';
       });
       h += '</tbody></table></div></div></div>';
     }
@@ -1123,6 +1226,16 @@
 
   /* ---------- обработчики редактирования документов ---------- */
   function bindDocActions(box, g) {
+    // инструкции — просмотр PDF с масштабом
+    Array.prototype.slice.call(box.querySelectorAll('.instr-open'))
+      .forEach(function (b) {
+        b.addEventListener('click', function () {
+          App.openInstruction(
+            b.getAttribute('data-url'),
+            b.getAttribute('data-title'));
+        });
+      });
+
     var addBtn = document.getElementById('docAddBtn');
     if (addBtn) {
       addBtn.addEventListener('click', function () {
@@ -1646,7 +1759,7 @@
         '<button class="btn btn-ghost" id="povFgisAll">Проверить в ФГИС</button>' +
         '<button class="btn btn-ghost" id="povExpiry">Окончание поверки</button>' +
         '<button class="btn btn-ghost" id="povMove">Перемещение СИ</button>' +
-        '<button class="btn btn-ghost" id="povNewGrs">Новая ГРС</button>' +
+        '<button class="btn btn-ghost" id="povNewGrs">Перечень ГРС</button>' +
         '<button class="btn btn-primary" id="povAdd">Добавить прибор</button>';
     }
     var html = pageHead('Поверка приборов',
@@ -1690,7 +1803,7 @@
 
     var grsBtn = document.getElementById('povNewGrs');
     if (grsBtn) {
-      grsBtn.addEventListener('click', openNewGrs);
+      grsBtn.addEventListener('click', openGrsList);
     }
 
     var selG = document.getElementById('povGrs');
@@ -1871,6 +1984,14 @@
   /* ============================================================
      ОКОНЧАНИЕ ПОВЕРКИ
      ============================================================ */
+  /* место установки прибора из si_comments.json */
+  function commentOf(map, dev) {
+    var rec = (map || {})[String(dev.serial || '')];
+    if (!rec) return '';
+    if (typeof rec === 'string') return rec;
+    return String(rec.comment || '');
+  }
+
   /* ============================================================
      ПЕРЕМЕЩЕНИЕ СИ МЕЖДУ ГРС
      ============================================================ */
@@ -1938,7 +2059,7 @@
             if (serial && String(p.serial || '').toLowerCase().indexOf(serial) < 0) return false;
             if (type && String(p.type || '').toLowerCase().indexOf(type) < 0) return false;
 
-            var cm = String(comments[String(p.serial || '')] || '');
+            var cm = commentOf(comments, p);
             if (place && cm.toLowerCase().indexOf(place) < 0) return false;
 
             return true;
@@ -1958,7 +2079,7 @@
 
           var rows = limited.map(function (p, i) {
             var id = String(p.id || p.serial || '');
-            var cm = String((App.siComments || {})[String(p.serial || '')] || '');
+            var cm = commentOf(App.siComments || {}, p);
 
             return '<tr data-id="' + esc(id) + '">' +
               '<td class="chk"><input type="checkbox" class="mv-chk" ' +
@@ -2126,26 +2247,99 @@
     });
   };
 
-  /* ---------- добавить ГРС ---------- */
-  function openNewGrs() {
+  /* ---------- перечень ГРС ---------- */
+  function openGrsList() {
     App.openModal({
-      title: 'Новая ГРС',
-      body: '<p style="font-size:12.5px;color:var(--grey-600);' +
-        'line-height:1.6;margin-bottom:12px">' +
-        'ГРС появится в списках по всему сайту и в приложении.</p>' +
-        '<div class="form-group"><label class="form-label">Название ГРС</label>' +
-        '<input type="text" class="input" id="ngName" ' +
-        'placeholder="например: Ботаника"></div>',
-      footer: '<button class="btn btn-ghost" id="ngCancel">Отмена</button>' +
-              '<button class="btn btn-primary" id="ngSave">Добавить</button>',
+      title: 'Перечень ГРС',
+      body: '<div class="form-row" style="margin-bottom:12px">' +
+        '<div class="form-group grow"><label class="form-label">' +
+        'Добавить ГРС</label>' +
+        '<input type="text" class="input" id="glNew" ' +
+        'placeholder="например: Ботаника"></div>' +
+        '<div class="form-group"><label class="form-label">&nbsp;</label>' +
+        '<button class="btn btn-primary" id="glAdd">Добавить</button></div>' +
+        '</div>' +
+        '<div id="glTable"><div class="empty">Загрузка…</div></div>',
+      wide: true,
+      footer: '<button class="btn btn-ghost" id="glClose">Закрыть</button>',
       after: function () {
-        var inp = document.getElementById('ngName');
-        inp.focus();
-
-        document.getElementById('ngCancel')
+        document.getElementById('glClose')
           .addEventListener('click', App.closeModal);
 
-        document.getElementById('ngSave').addEventListener('click', function () {
+        function draw() {
+          var box = document.getElementById('glTable');
+          var base = (DB.raw && DB.raw.grs) || [];
+          var extra = (typeof Store !== 'undefined' && Store.extraGrs)
+            ? Store.extraGrs() : [];
+
+          var list = DB.grs.slice().sort(function (a, b) {
+            return String(a).localeCompare(String(b), 'ru');
+          });
+
+          if (!list.length) {
+            box.innerHTML = '<div class="empty">ГРС нет</div>';
+            return;
+          }
+
+          var rows = list.map(function (g, i) {
+            var isBase = base.indexOf(g) >= 0;
+            var isExtra = extra.indexOf(g) >= 0;
+            var devs = (DB.byGrs[g] || []).length;
+
+            var del = '<button class="btn btn-xs btn-ghost gl-del" ' +
+              'data-grs="' + esc(g) + '" data-base="' + (isBase ? '1' : '') + '" ' +
+              'style="color:#C00000">Удалить</button>';
+
+            return '<tr>' +
+              '<td class="num">' + (i + 1) + '</td>' +
+              '<td><strong>' + esc(g) + '</strong></td>' +
+              '<td class="num">' + devs + '</td>' +
+              '<td>' + (isExtra ? '<span class="tag tag-green">добавлена</span>'
+                                : '<span class="tag tag-grey">база</span>') +
+              '</td>' +
+              '<td class="doc-actions">' + del + '</td>' +
+              '</tr>';
+          }).join('');
+
+          box.innerHTML = '<div class="table-wrap"><table class="data">' +
+            '<thead><tr><th class="num">№</th><th>ГРС</th>' +
+            '<th class="num">Приборов</th><th>Источник</th>' +
+            '<th>Действия</th></tr></thead><tbody>' + rows +
+            '</tbody></table></div>';
+
+          Array.prototype.slice.call(box.querySelectorAll('.gl-del'))
+            .forEach(function (b) {
+              b.addEventListener('click', function () {
+                var g = b.getAttribute('data-grs');
+                var n = (DB.byGrs[g] || []).length;
+
+                if (n > 0) {
+                  return App.toast(
+                    'Нельзя удалить: на ГРС ' + g + ' числится приборов — ' + n,
+                    'error');
+                }
+
+                if (!confirm('Удалить ГРС «' + g + '» из перечня?')) return;
+
+                var isBase = b.getAttribute('data-base') === '1';
+
+                if (isBase) {
+                  Store.hideGrs(g);
+                } else {
+                  Store.removeGrs(g);
+                }
+
+                var idx = DB.grs.indexOf(g);
+                if (idx >= 0) DB.grs.splice(idx, 1);
+
+                App.toast('ГРС удалена: ' + g, 'success');
+                draw();
+              });
+            });
+        }
+
+        document.getElementById('glAdd').addEventListener('click', function () {
+          var inp = document.getElementById('glNew');
           var n = String(inp.value || '').trim();
 
           if (!n) return App.toast('Укажите название', 'error');
@@ -2154,10 +2348,16 @@
           Store.addGrs(n);
           if (DB.grs.indexOf(n) < 0) DB.grs.push(n);
 
+          inp.value = '';
           App.toast('ГРС добавлена: ' + n, 'success');
-          App.closeModal();
-          App.go('poverka');
+          draw();
         });
+
+        document.getElementById('glNew').addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') document.getElementById('glAdd').click();
+        });
+
+        draw();
       }
     });
   }

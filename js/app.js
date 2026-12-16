@@ -103,6 +103,14 @@
       bindLogin();
       bindModal();
 
+      // правила «куда писать при ТО» — заранее
+      App.loadToTargets();
+
+      // автообновление в приложении
+      if (typeof AppVersion !== 'undefined' && AppVersion.startAuto) {
+        AppVersion.startAuto();
+      }
+
       var role = Auth.current();
 
       // карточка прибора по QR открывается без входа —
@@ -3463,7 +3471,7 @@
     /* ============================================================
        ФОРМУЛЯР (из данных)
        ============================================================ */
-    openFormulary: function (grs, system, path) {
+    openFormulary: function (grs, system, path, serial) {
       var records = [];
 
       Api.to.list().then(function (rows) {
@@ -3475,20 +3483,33 @@
 
       function render() {
         var recs = Formulary.toRecords(grs, system, records);
-        var devices = Formulary.devicesOf(grs, system);
+        var devices = Formulary.devicesOf(grs, system, serial);
+
+        var isAdmin = (typeof Auth !== 'undefined' && Auth.isAdmin &&
+                       Auth.isAdmin());
 
         var body = Formulary.html(grs, system, {
           devices: devices,
-          records: recs
+          records: recs,
+          admin: isAdmin
         });
 
+        var footer = '<button class="btn btn-ghost" id="fmClose">Закрыть</button>';
+
+        if (isAdmin && recs.length) {
+          footer += '<button class="btn btn-ghost" id="fmDel" ' +
+            'style="color:#C00000">Удалить записи</button>';
+        }
+
+        footer += '<button class="btn btn-ghost" id="fmDocx">Скачать DOCX</button>' +
+                  '<button class="btn btn-primary" id="fmPrint">Печать</button>';
+
         App.openModal({
-          title: 'Формуляр ' + system + ' — ' + grs,
+          title: 'Формуляр ' + system +
+                 (serial ? ' зав. ' + serial : '') + ' — ' + grs,
           body: '<div class="formulary-wrap">' + body + '</div>',
           wide: true,
-          footer: '<button class="btn btn-ghost" id="fmClose">Закрыть</button>' +
-                  '<button class="btn btn-ghost" id="fmDocx">Скачать DOCX</button>' +
-                  '<button class="btn btn-primary" id="fmPrint">Печать</button>',
+          footer: footer,
           after: function () {
             document.getElementById('fmClose').addEventListener('click', App.closeModal);
 
@@ -3503,9 +3524,148 @@
               }
               App.downloadFormulary(grs, system, devices, recs);
             });
+
+            // таблица 8.1 — из журнала
+            if (system === 'СТМ-10' && path) {
+              App.loadStmPeriodic(path);
+            }
+
+            // удаление записей (админ)
+            var delBtn = document.getElementById('fmDel');
+            if (delBtn) {
+              delBtn.addEventListener('click', function () {
+                App.deleteFormularyRows(grs, system, path, function () {
+                  App.openFormulary(grs, system, path, serial);
+                });
+              });
+            }
           }
         });
       }
+    },
+
+    /* ============================================================
+       ИНСТРУКЦИЯ — PDF с масштабом и скачиванием
+       ============================================================ */
+    openInstruction: function (url, title) {
+      if (!url) return App.toast('Файл не найден', 'error');
+
+      var name = String(url).split('/').pop();
+
+      var body = '<div class="instr-wrap" style="height:74vh;' +
+        'overflow:auto;-webkit-overflow-scrolling:touch;' +
+        'touch-action:pan-x pan-y pinch-zoom;background:#E8EAED">' +
+        '<iframe src="' + esc(url) + '#zoom=page-width" ' +
+        'style="width:100%;height:100%;border:0;background:#fff"></iframe>' +
+        '</div>';
+
+      App.openModal({
+        title: title || 'Инструкция',
+        body: body,
+        wide: true,
+        extraWide: true,
+        footer: '<button class="btn btn-ghost" id="inClose">Закрыть</button>' +
+                '<a class="btn btn-primary" id="inDown" href="' + esc(url) + '" ' +
+                'download="' + esc(decodeURIComponent(name)) + '">' +
+                'Скачать PDF</a>',
+        after: function () {
+          document.getElementById('inClose')
+            .addEventListener('click', App.closeModal);
+        }
+      });
+    },
+
+    /* ============================================================
+       КУДА ПИСАТЬ ПРИ ТО (правила из отчёта)
+       ============================================================ */
+    toTargetsMap: null,
+    toTargetsPromise: null,
+
+    loadToTargets: function () {
+      if (App.toTargetsMap) return Promise.resolve(App.toTargetsMap);
+      if (App.toTargetsPromise) return App.toTargetsPromise;
+
+      App.toTargetsPromise = fetch('to_targets.json', { cache: 'no-cache' })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .then(function (data) {
+          App.toTargetsMap = data || {};
+          return App.toTargetsMap;
+        })
+        .catch(function () {
+          App.toTargetsMap = {};
+          return {};
+        });
+
+      return App.toTargetsPromise;
+    },
+
+    /* правила для системы (по короткому имени) */
+    toTargets: function (system) {
+      var map = App.toTargetsMap || {};
+      var name = String(system || '');
+      var low = name.toLowerCase();
+
+      if (map[name]) return map[name].slice();
+
+      // ищем по вхождению
+      var keys = Object.keys(map);
+
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (low.indexOf(k.toLowerCase()) >= 0) return map[k].slice();
+      }
+
+      // запасные правила
+      if (low.indexOf('пожар') >= 0 || low.indexOf('итсо') >= 0 ||
+          low.indexOf('охран') >= 0) {
+        return ['Журнал ОПС', 'Журнал ИТСО', 'Журнал ППЗ'];
+      }
+      if (low.indexOf('стм') >= 0) return ['Формуляр СТМ-10', 'АКТ'];
+      if (low.indexOf('стг') >= 0) return ['Формуляр СТГ-1', 'АКТ'];
+      if (low.indexOf('огс') >= 0 || low.indexOf('сгоэс') >= 0 ||
+          low.indexOf('сгг') >= 0 || low.indexOf('соу') >= 0) {
+        return ['Журнал газоанализаторов', 'АКТ'];
+      }
+
+      return [];
+    },
+
+    /* ============================================================
+       ПРЕДЛОЖЕНИЕ ЗАПОЛНИТЬ АКТ ПОСЛЕ ТО
+       ============================================================ */
+    offerFillActs: function (grs, systems, date) {
+      var list = systems.map(function (s) {
+        return '<li style="margin-bottom:4px">' + esc(s) + '</li>';
+      }).join('');
+
+      App.openModal({
+        title: 'Заполнить акт проверки',
+        body: '<p style="font-size:13px;line-height:1.6;margin-bottom:10px">' +
+          'ТО проведено. Отмечены системы для акта:</p>' +
+          '<ul style="font-size:12px;color:var(--grey-700);' +
+          'padding-left:18px;margin-bottom:12px">' + list + '</ul>' +
+          '<div class="doc-upload-info">' +
+          '<strong>' + esc(grs) + '</strong><br>' +
+          '<span style="font-size:11.5px;color:var(--grey-500)">' +
+          esc(App.fmtRuDate(date)) + '</span></div>',
+        footer: '<button class="btn btn-ghost" id="faLater">Позже</button>' +
+                '<button class="btn btn-primary" id="faFill">Заполнить акт</button>',
+        after: function () {
+          document.getElementById('faLater')
+            .addEventListener('click', App.closeModal);
+
+          document.getElementById('faFill').addEventListener('click', function () {
+            App.closeModal();
+
+            var acts = (typeof DB !== 'undefined' && DB.actsByGrs)
+              ? (DB.actsByGrs[grs] || []) : [];
+
+            if (App.openActsManager) {
+              App.openActsManager(grs, acts);
+            }
+          });
+        }
+      });
     },
 
     /* ============================================================
@@ -3655,7 +3815,9 @@
 
       // ---- перечень технических средств (из журнала) ----
       h += '<div class="form-section">' +
-        '<div class="form-label">Перечень технических средств</div>' +
+        '<div class="form-label">Перечень технических средств' +
+        '<span id="jvEquipCount" style="color:var(--grey-500);' +
+        'font-weight:400"></span></div>' +
         '<div id="jvEquip" class="form-equip">' +
         '<div class="empty" style="font-size:11px">загрузка…</div></div></div>';
 
@@ -3765,6 +3927,102 @@
       var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ''));
       if (m) return m[3] + '.' + m[2] + '.' + m[1];
       return String(d || '');
+    },
+
+    /* ============================================================
+       УДАЛЕНИЕ ЗАПИСЕЙ ИЗ ФОРМУЛЯРА (админ)
+       ============================================================ */
+    deleteFormularyRows: function (grs, system, path, onDone) {
+      var checks = Array.prototype.slice.call(
+        document.querySelectorAll('.fm-chk:checked'));
+
+      if (!checks.length) {
+        return App.toast('Отметьте записи для удаления', 'error');
+      }
+
+      var rows = checks.map(function (c) {
+        return {
+          id: c.getAttribute('data-id') || '',
+          date: c.getAttribute('data-date') || ''
+        };
+      }).filter(function (x) { return x.date; });
+
+      if (!rows.length) {
+        return App.toast('Отметьте записи для удаления', 'error');
+      }
+
+      var need = (Store.getPasswords().RemoveNote) || '1234';
+
+      App.openModal({
+        title: 'Удалить записи из формуляра',
+        body: '<div style="padding:4px 2px">' +
+          '<p style="font-size:12.5px;line-height:1.6;margin-bottom:10px">' +
+          'Будет удалено записей: <strong>' + rows.length + '</strong>' +
+          '<br><span style="color:var(--grey-500);font-size:11.5px">' +
+          rows.map(function (r) { return r.date; }).join(', ') +
+          '</span></p>' +
+          '<label class="fg-label" for="fdPwd">Пароль на снятие замечаний</label>' +
+          '<input type="password" id="fdPwd" class="fg-input" ' +
+          'autocomplete="off" placeholder="пароль"></div>',
+        footer: '<button class="btn btn-ghost" id="fdCancel">Отмена</button>' +
+                '<button class="btn btn-primary" id="fdOk" ' +
+                'style="background:#C00000">Удалить</button>',
+        after: function () {
+          var pwd = document.getElementById('fdPwd');
+          if (pwd) pwd.focus();
+
+          document.getElementById('fdCancel')
+            .addEventListener('click', App.closeModal);
+
+          document.getElementById('fdOk').addEventListener('click', function () {
+            if (pwd.value !== need) {
+              App.toast('Неверный пароль', 'error');
+              pwd.value = '';
+              pwd.focus();
+              return;
+            }
+
+            var btn = document.getElementById('fdOk');
+            btn.disabled = true;
+            btn.textContent = 'Удаление…';
+
+            var kind = (system === 'СТМ-10') ? 'stm' : 'stg';
+            var dates = rows.map(function (r) { return r.date; });
+
+            // 1. DOCX формуляра
+            App.sendDeleteRows(grs, kind, dates)
+              .then(function (res) {
+                // 2. записи ТО
+                var chain = Promise.resolve();
+
+                rows.forEach(function (r) {
+                  if (!r.id) return;
+                  chain = chain.then(function () {
+                    return Api.to.remove(r.id).catch(function () {});
+                  });
+                });
+
+                return chain.then(function () {
+                  App.closeModal();
+
+                  if (res && res.ok) {
+                    App.toast('Удалено записей: ' + res.removed, 'success');
+                  } else {
+                    App.toast('Удалено из записей, но файл не изменён',
+                              'error');
+                  }
+
+                  if (typeof onDone === 'function') onDone();
+                });
+              })
+              .catch(function (e) {
+                btn.disabled = false;
+                btn.textContent = 'Удалить';
+                App.toast('Ошибка: ' + e.message, 'error');
+              });
+          });
+        }
+      });
     },
 
     /* ============================================================
@@ -3890,6 +4148,146 @@
     },
 
     /* ============================================================
+       ТАБЛИЦА 8.1 — из журнала (DOCX)
+       ============================================================ */
+    loadStmPeriodic: function (path) {
+      var box = document.getElementById('fmPeriodic');
+      if (!box) return;
+
+      if (typeof docxPreview === 'undefined' || !docxPreview.renderAsync) {
+        box.innerHTML = '<div class="empty" style="font-size:11px">' +
+          'модуль чтения DOCX не загружен</div>';
+        return;
+      }
+
+      fetch(path, { cache: 'no-cache' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('файл не найден');
+          return r.blob();
+        })
+        .then(function (blob) {
+          var holder = document.createElement('div');
+          holder.style.cssText =
+            'position:fixed;left:-10000px;top:0;width:794px;';
+          document.body.appendChild(holder);
+
+          return docxPreview.renderAsync(blob, holder, null, {
+            className: 'docx', inWrapper: true, breakPages: false,
+            ignoreWidth: true, ignoreHeight: true, useBase64URL: true
+          }).then(function () {
+            var rows = App.parsePeriodic(holder);
+            document.body.removeChild(holder);
+            App.renderPeriodic(rows);
+          }).catch(function () {
+            try { document.body.removeChild(holder); } catch (e) {}
+            box.innerHTML = '<div class="empty" style="font-size:11px">' +
+              'не удалось прочитать таблицу 8.1</div>';
+          });
+        })
+        .catch(function (e) {
+          box.innerHTML = '<div class="empty" style="font-size:11px">' +
+            esc(e.message) + '</div>';
+        });
+    },
+
+    /* вытаскивает строки 8.1 из таблиц журнала */
+    parsePeriodic: function (root) {
+      var out = [];
+
+      Array.prototype.slice.call(root.querySelectorAll('table'))
+        .forEach(function (t) {
+          var trs = Array.prototype.slice.call(t.querySelectorAll('tr'));
+          if (trs.length < 6) return;
+
+          var head = (trs[0].textContent || '').toLowerCase();
+          if (head.indexOf('проверяемая характеристика') < 0) return;
+
+          function cells(ri) {
+            var r = trs[ri];
+            if (!r) return [];
+            return Array.prototype.slice.call(r.querySelectorAll('td'))
+              .map(function (c) {
+                return (c.textContent || '').replace(/\s+/g, ' ').trim();
+              });
+          }
+
+          var r2 = cells(2);
+          var r4 = cells(4);
+          var r5 = cells(5);
+
+          // индексы ячеек с датами (после «номи-нальная» и «откло-нение»)
+          var dateIdx = [];
+          for (var i = 0; i < r2.length; i++) {
+            if (/\d{2}\.\d{2}\.\d{4}/.test(r2[i])) dateIdx.push(i);
+          }
+
+          if (!dateIdx.length) return;
+
+          dateIdx.forEach(function (di, k) {
+            var date = r2[di];
+
+            // значения: первая дата -> 3,4; вторая -> 5,6; третья -> 7,8
+            var vi = 3 + k * 2;
+            var f1 = r4[vi] || '';
+            var w1 = r4[vi + 1] || '';
+            var f2 = r5[vi] || '';
+            var w2 = r5[vi + 1] || '';
+
+            if (!f1 && !f2) return;
+
+            out.push({
+              date: date,
+              values: [
+                { name: r4[0] || 'Пределы допускаемой погрешности, % НКПР',
+                  norm: r4[1] || '±5', fact: f1, who: w1 },
+                { name: r5[0] || 'Время срабатывания сигнализации, с',
+                  norm: r5[1] || '15', fact: f2, who: w2 }
+              ]
+            });
+          });
+        });
+
+      return out;
+    },
+
+    renderPeriodic: function (rows) {
+      var box = document.getElementById('fmPeriodic');
+      if (!box) return;
+
+      if (!rows.length) {
+        box.innerHTML = '<div class="empty" style="font-size:11px">' +
+          'замеров в журнале нет</div>';
+        return;
+      }
+
+      var h = '<div class="table-wrap"><table class="form-table">' +
+        '<thead><tr>' +
+        '<th style="width:8%">Дата</th>' +
+        '<th style="width:42%">Проверяемая характеристика</th>' +
+        '<th style="width:12%">Номинал</th>' +
+        '<th style="width:14%">Факт</th>' +
+        '<th style="width:24%">Замерил</th>' +
+        '</tr></thead><tbody>';
+
+      rows.forEach(function (r) {
+        r.values.forEach(function (v, i) {
+          h += '<tr>' +
+            (i === 0
+              ? '<td rowspan="' + r.values.length + '">' + esc(r.date) + '</td>'
+              : '') +
+            '<td>' + esc(v.name) + '</td>' +
+            '<td>' + esc(v.norm) + '</td>' +
+            '<td><strong>' + esc(v.fact || '—') + '</strong></td>' +
+            '<td>' + esc(v.who || '—') + '</td>' +
+            '</tr>';
+        });
+      });
+
+      h += '</tbody></table></div>';
+      box.innerHTML = h;
+    },
+
+    /* ============================================================
        ПЕРЕЧЕНЬ ТЕХНИЧЕСКИХ СРЕДСТВ ИЗ ЖУРНАЛА
        ============================================================ */
     loadJournalEquipment: function (path) {
@@ -4002,6 +4400,13 @@
       var box = document.getElementById('jvEquip');
       if (!box) return;
 
+      var cnt = document.getElementById('jvEquipCount');
+      if (cnt) {
+        cnt.textContent = items.length
+          ? ' — ' + items.length + ' ед.'
+          : '';
+      }
+
       if (!items.length) {
         box.innerHTML = '<div class="empty" style="font-size:11px">' +
           'перечень не указан в журнале</div>';
@@ -4030,14 +4435,27 @@
       var low = String(url).toLowerCase();
       var body = '';
 
+      var isXls = /\.(xlsx|xls|ods)$/i.test(low);
+
       if (low.indexOf('.pdf') >= 0) {
         body = '<div class="fj-wrap"><iframe src="' + esc(url) +
           '" style="width:100%;height:74vh;border:0;background:#fff"></iframe></div>';
       } else if (low.indexOf('.docx') >= 0) {
         body = '<div class="fj-wrap"><div id="pvBody" class="fj-body">' +
           '<div class="empty">Загрузка…</div></div></div>';
+      } else if (isXls && App.isLocalServer()) {
+        // Excel -> PDF на сервере (вид как в оригинале)
+        body = '<div class="fj-wrap"><iframe src="/api/to-pdf?path=' +
+          encodeURIComponent(url) + '" ' +
+          'style="width:100%;height:74vh;border:0;background:#fff"></iframe></div>';
+      } else if (isXls) {
+        body = '<div style="padding:20px;text-align:center">' +
+          '<p style="font-size:13px;color:var(--grey-600);line-height:1.6">' +
+          'Просмотр Excel как PDF доступен на локальном сайте.<br>' +
+          'Скачайте файл, чтобы открыть его в программе.</p>' +
+          '<a class="btn btn-primary" href="' + esc(url) + '" download>Скачать</a>' +
+          '</div>';
       } else {
-        // XLSX и прочее — браузер не отображает, только скачать
         body = '<div style="padding:20px;text-align:center">' +
           '<p style="font-size:13px;color:var(--grey-600);line-height:1.6">' +
           'Этот формат нельзя показать как PDF в браузере.<br>' +
@@ -5954,6 +6372,15 @@
       var page = parts[0] || 'home';
 
       if (!Auth.current()) { App.showLogin(); return; }
+
+      // роль есть — приложение должно быть видно
+      var loginEl = document.getElementById('loginScreen');
+      var appEl = document.getElementById('app');
+
+      if (appEl && appEl.classList.contains('hidden')) {
+        if (loginEl) loginEl.classList.add('hidden');
+        appEl.classList.remove('hidden');
+      }
 
       if (!Auth.can(page)) {
         page = 'home';

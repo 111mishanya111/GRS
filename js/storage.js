@@ -213,6 +213,39 @@
     } catch (e) { return []; }
   };
 
+  var HIDDEN_KEY = 'grs_hidden_grs';
+
+  Store.hiddenGrs = function () {
+    try {
+      return JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]');
+    } catch (e) { return []; }
+  };
+
+  Store.hideGrs = function (name) {
+    var n = String(name || '').trim();
+    var list = Store.hiddenGrs();
+    if (list.indexOf(n) < 0) list.push(n);
+    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(list)); }
+    catch (e) {}
+    return list;
+  };
+
+  Store.unhideGrs = function (name) {
+    var n = String(name || '').trim();
+    var list = Store.hiddenGrs().filter(function (x) { return x !== n; });
+    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(list)); }
+    catch (e) {}
+    return list;
+  };
+
+  Store.removeGrs = function (name) {
+    var n = String(name || '').trim();
+    var list = Store.extraGrs().filter(function (x) { return x !== n; });
+    try { localStorage.setItem(GRSS_KEY, JSON.stringify(list)); }
+    catch (e) {}
+    return list;
+  };
+
   Store.addGrs = function (name) {
     var n = String(name || '').trim();
     if (!n) return Store.extraGrs();

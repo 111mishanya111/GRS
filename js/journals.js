@@ -170,6 +170,7 @@
       if (j.kind === 'formulary') {
         fileCell = '<button class="btn btn-xs btn-primary jr-form" ' +
           'data-grs="' + esc(j.grs) + '" data-sys="' + esc(j.system) + '" ' +
+          'data-serial="' + esc(j.serials || '') + '" ' +
           'data-path="' + esc(j.filled || '') + '">Открыть</button>';
       } else if (String(j.system || '').toLowerCase()
                    .indexOf('газоанализ') >= 0) {
@@ -283,8 +284,9 @@
         var g = b.getAttribute('data-grs');
         var sys = b.getAttribute('data-sys');
         var path = b.getAttribute('data-path') || '';
+        var serial = b.getAttribute('data-serial') || '';
         if (typeof App !== 'undefined' && App.openFormulary) {
-          App.openFormulary(g, sys, path);
+          App.openFormulary(g, sys, path, serial);
         }
       });
     });

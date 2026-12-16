@@ -126,6 +126,14 @@
       });
     }
 
+    // ---- скрытые ГРС (удалены пользователем) ----
+    if (typeof Store !== 'undefined' && Store.hiddenGrs) {
+      var hidden = Store.hiddenGrs();
+      DB.grs = DB.grs.filter(function (g) {
+        return hidden.indexOf(g) < 0;
+      });
+    }
+
 
     DB.byId = {};
     DB.bySerial = {};
@@ -196,16 +204,21 @@
         DB.raw = json;
         buildIndexes();
 
-        // подмешиваем правки приборов из Supabase (если настроен)
+        // правки приборов из Supabase — в фоне, без ожидания
         if (typeof Api !== 'undefined' && Api.configured && Api.configured()) {
-          return Api.devices.list().then(function (rows) {
+          Api.devices.list().then(function (rows) {
             if (rows && rows.length) {
               mergeDevices(rows);
               buildIndexes();
+
+              // перерисовываем открытую страницу
+              try {
+                if (typeof App !== 'undefined' && App.render) App.render();
+              } catch (e) {}
             }
-            return DB;
-          }).catch(function () { return DB; });
+          }).catch(function () {});
         }
+
         return DB;
       });
   }

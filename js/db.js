@@ -57,11 +57,26 @@
       Object.keys(opts.headers).forEach(function (k) { headers[k] = opts.headers[k]; });
     }
 
-    return fetch(cfg.url + path, {
+    var ctrl = null;
+    var timer = null;
+
+    try {
+      if (typeof AbortController !== 'undefined') {
+        ctrl = new AbortController();
+        timer = setTimeout(function () { ctrl.abort(); }, 4000);
+      }
+    } catch (e) {}
+
+    var init = {
       method: opts.method || 'GET',
       headers: headers,
       body: opts.body
-    }).then(function (r) {
+    };
+
+    if (ctrl) init.signal = ctrl.signal;
+
+    return fetch(cfg.url + path, init).then(function (r) {
+      if (timer) clearTimeout(timer);
       if (!r.ok) {
         return r.text().then(function (t) {
           throw new Error('Supabase ' + r.status + ': ' + t.slice(0, 200));
@@ -70,6 +85,9 @@
       var ct = r.headers.get('content-type') || '';
       if (ct.indexOf('application/json') === -1) return null;
       return r.json();
+    }).catch(function (e) {
+      if (timer) clearTimeout(timer);
+      throw e;
     });
   }
 
@@ -260,32 +278,103 @@
     } catch (e) { return null; }
   }
 
+  /* облачный запрос с ограничением по времени */
+  function apiTimeout(path, opts, ms) {
+    var limit = ms || 4000;
+
+    return new Promise(function (resolve, reject) {
+      var done = false;
+
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        reject(new Error('таймаут сети'));
+      }, limit);
+
+      api(path, opts).then(function (r) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(r);
+      }).catch(function (e) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        reject(e);
+      });
+    });
+  }
+
   var TO = {
+    /* локальные записи + облачные (облако не блокирует) */
     list: function () {
-      if (!configured()) return Promise.resolve(Store.getTO());
-      return api('/rest/v1/to_records?select=*&order=work_date.desc')
-        .then(function (rows) {
-          return (rows || []).map(function (r) {
-            return {
-              id: r.id,
-              grs: r.grs,
-              system: r.system,
-              date: r.work_date,
-              who: r.who,
-              operator: r.operator,
-              note: r.note,
-              toKind: (extra(r) || {}).toKind || '',
-              works: (extra(r) || {}).works || '',
-              conclusion: (extra(r) || {}).conclusion || '',
-              created: r.created_at
-            };
+      var local = Store.getTO() || [];
+
+      if (!configured()) return Promise.resolve(local);
+
+      return new Promise(function (resolve) {
+        var settled = false;
+
+        function finish(arr) {
+          if (settled) return;
+          settled = true;
+          resolve(arr);
+        }
+
+        // если облако молчит — не ждём дольше секунды
+        var timer = setTimeout(function () { finish(local); }, 900);
+
+        apiTimeout('/rest/v1/to_records?select=*&order=work_date.desc')
+          .then(function (rows) {
+            clearTimeout(timer);
+
+            var cloud = (rows || []).map(function (r) {
+              return {
+                id: r.id,
+                grs: r.grs,
+                system: r.system,
+                date: r.work_date,
+                who: r.who,
+                operator: r.operator,
+                note: r.note,
+                toKind: (extra(r) || {}).toKind || '',
+                works: (extra(r) || {}).works || '',
+                conclusion: (extra(r) || {}).conclusion || '',
+                created: r.created_at,
+                cloud: true
+              };
+            });
+
+            // объединяем без дублей (ГРС + система + дата)
+            var seen = {};
+            var out = [];
+
+            function push(x) {
+              var k = [x.grs, x.system, x.date].join('|');
+              if (seen[k]) return;
+              seen[k] = 1;
+              out.push(x);
+            }
+
+            cloud.forEach(push);
+            local.forEach(push);
+
+            finish(out);
+          })
+          .catch(function () {
+            clearTimeout(timer);
+            finish(local);
           });
-        });
+      });
     },
 
     add: function (rec) {
-      if (!configured()) return Promise.resolve(Store.addTO(rec));
-      return api('/rest/v1/to_records', {
+      // всегда сохраняем локально — работает без интернета
+      var saved = Store.addTO(rec);
+
+      if (!configured()) return Promise.resolve(saved);
+
+      return apiTimeout('/rest/v1/to_records', {
         method: 'POST',
         body: JSON.stringify({
           grs: rec.grs,
@@ -295,15 +384,39 @@
           operator: rec.operator || null,
           note: rec.note || null
         })
-      }).then(function (rows) { return rows && rows[0]; });
+      }, 5000)
+        .then(function (rows) {
+          var row = rows && rows[0] ? rows[0] : null;
+
+          // если облако вернуло свой id — обновляем локальную запись,
+          // чтобы удаление по id находило её и локально
+          if (row && row.id && row.id !== saved.id) {
+            var arr = Store.getTO();
+
+            arr.forEach(function (x) {
+              if (x.id === saved.id) x.id = row.id;
+            });
+
+            Store.saveTO(arr);
+          }
+
+          return row || saved;
+        })
+        .catch(function () { return saved; });
     },
 
     remove: function (id) {
-      if (!configured()) return Promise.resolve(Store.removeTO(id));
-      if (!id) return Promise.reject(new Error('нет идентификатора записи'));
-      return api('/rest/v1/to_records?id=eq.' + encodeURIComponent(id), {
+      Store.removeTO(id);
+
+      if (!configured()) return Promise.resolve(true);
+      if (!id) return Promise.resolve(true);
+
+      return apiTimeout('/rest/v1/to_records?id=eq.' +
+                        encodeURIComponent(id), {
         method: 'DELETE'
-      }).then(function () { return true; });
+      }, 5000)
+        .then(function () { return true; })
+        .catch(function () { return true; });
     }
   };
 

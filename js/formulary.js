@@ -20,7 +20,7 @@
   }
 
   /* ---------- приборы системы на ГРС ---------- */
-  function devicesOf(grs, system) {
+  function devicesOf(grs, system, serial) {
     var map = {
       'СТМ-10': ['СТМ10', 'СТМ-10'],
       'СТГ-1': ['СТГ-1', 'СТГ1'],
@@ -41,6 +41,14 @@
         if (t.indexOf(keys[i]) >= 0) { out.push(d); return; }
       }
     });
+
+    if (serial) {
+      var want = String(serial).trim();
+      var only = out.filter(function (d) {
+        return String(d.serial || '').trim() === want;
+      });
+      if (only.length) return only;
+    }
 
     return out;
   }
@@ -114,10 +122,11 @@
       '<div class="form-label">' + (isStm ? 'Таблица 7.1. Учёт технического обслуживания'
                                           : 'Учёт проверок') + '</div>' +
       '<table class="form-table"><thead><tr>' +
+      (opts.admin ? '<th style="width:5%">✓</th>' : '') +
       '<th style="width:6%">№</th>' +
-      '<th style="width:16%">Дата</th>' +
-      '<th style="width:26%">Вид ТО</th>' +
-      '<th style="width:28%">Результат</th>' +
+      '<th style="width:15%">Дата</th>' +
+      '<th style="width:24%">Вид ТО</th>' +
+      '<th style="width:26%">Результат</th>' +
       '<th style="width:24%">Кто провёл</th>' +
       '</tr></thead><tbody>';
 
@@ -140,6 +149,11 @@
         }
 
         h += '<tr>' +
+          (opts.admin
+            ? '<td><input type="checkbox" class="fm-chk" ' +
+              'data-id="' + esc(r.id || '') + '" ' +
+              'data-date="' + esc(fmtDate(r.date)) + '"></td>'
+            : '') +
           '<td>' + (i + 1) + '</td>' +
           '<td>' + esc(fmtDate(r.date)) + '</td>' +
           '<td>' + esc(kind ? ToPhrase.TO_LABEL[kind] || kind : '—') + '</td>' +
@@ -148,40 +162,20 @@
           '</tr>';
       });
     } else {
-      h += '<tr><td colspan="5" style="text-align:center;color:#888">' +
+      h += '<tr><td colspan="' + (opts.admin ? 6 : 5) +
+        '" style="text-align:center;color:#888">' +
         'записей о ТО нет</td></tr>';
     }
 
     h += '</tbody></table></div>';
 
-    // таблица 8.1 для СТМ-10
+    // таблица 8.1 — подтягивается из журнала (файл Создано из сайта)
     if (isStm) {
       h += '<div class="form-section">' +
         '<div class="form-label">Таблица 8.1. Периодический контроль</div>' +
-        '<table class="form-table"><thead><tr>' +
-        '<th style="width:44%">Проверяемая характеристика</th>' +
-        '<th style="width:14%">Номинал</th>' +
-        '<th style="width:14%">Отклонение</th>' +
-        '<th style="width:14%">Факт</th>' +
-        '<th style="width:14%">Замерил</th>' +
-        '</tr></thead><tbody>';
-
-      var measures = [
-        ['Пределы допускаемого значения основной абсолютной погрешности, % НКПР', '±5', '5%'],
-        ['Время срабатывания сигнализации, с, не более', '15', 'менее 15 сек']
-      ];
-
-      measures.forEach(function (m) {
-        h += '<tr>' +
-          '<td>' + esc(m[0]) + '</td>' +
-          '<td>' + esc(m[1]) + '</td>' +
-          '<td>—</td>' +
-          '<td><strong>' + esc(m[2]) + '</strong></td>' +
-          '<td>' + esc(records.length ? (records[records.length - 1].who || '') : '') +
-          '</td></tr>';
-      });
-
-      h += '</tbody></table></div>';
+        '<div id="fmPeriodic">' +
+        '<div class="empty" style="font-size:11px">загрузка…</div>' +
+        '</div></div>';
     }
 
     h += '<div class="form-foot">Сформирован: ' +

@@ -204,16 +204,105 @@
     });
   }
 
-  /* ---------- автопроверка при запуске (тихо) ---------- */
-  function autoCheck() {
-    var isApp = global.Capacitor && global.Capacitor.isNativePlatform &&
-                global.Capacitor.isNativePlatform();
-    if (!isApp) return;
+  /* ============================================================
+     АВТООБНОВЛЕНИЕ В ФОНЕ
+     ============================================================ */
+  var AUTO_KEY = 'grs_auto_update';       // последняя автоустановка
+  var CHECK_MS = 6 * 60 * 60 * 1000;      // раз в 6 часов
 
-    check().then(function (res) {
-      if (res && res.newer && global.App && App.toast) {
-        App.toast('Доступно обновление ' + res.remote.name, 'success');
+  function isApp() {
+    return !!(global.Capacitor && global.Capacitor.isNativePlatform &&
+              global.Capacitor.isNativePlatform());
+  }
+
+  /* скачать APK и передать установщику */
+  function downloadAndInstall(url, name) {
+    return new Promise(function (resolve, reject) {
+      if (!url) return reject(new Error('нет ссылки'));
+
+      var P = (global.Capacitor && global.Capacitor.Plugins) || {};
+
+      // 1. системный браузер — скачает и предложит установить
+      if (P.Browser && P.Browser.open) {
+        return P.Browser.open({ url: url })
+          .then(function () { resolve('browser'); })
+          .catch(function () { reject(new Error('браузер')); });
       }
+
+      // 2. «Поделиться» — файл уйдёт в загрузки
+      if (P.Share && P.Share.share) {
+        return P.Share.share({
+          title: 'Обновление База ЛПУМГ',
+          text: 'Скачайте APK и установите поверх старой версии',
+          url: url
+        }).then(function () { resolve('share'); })
+          .catch(function () { reject(new Error('отмена')); });
+      }
+
+      // 3. запасной путь — открыть ссылку
+      try {
+        global.open(url, '_blank', 'noopener');
+        resolve('window');
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  /* тихая проверка + автоустановка */
+  function autoCheck(opts) {
+    opts = opts || {};
+    if (!isApp()) return Promise.resolve(null);
+
+    return check().then(function (res) {
+      if (!res || !res.newer) return res;
+
+      var ver = String(res.remote && res.remote.name || '');
+      var last = '';
+
+      try { last = localStorage.getItem(AUTO_KEY) || ''; } catch (e) {}
+
+      // эту версию уже предлагали
+      if (last === ver && !opts.force) return res;
+
+      var url = (res.remote && (res.remote.download || res.remote.release)) || '';
+      if (!url && res.remote && (res.remote.chunks || []).length) {
+        url = res.remote.chunks[0];
+      }
+
+      if (!url) return res;
+
+      try { localStorage.setItem(AUTO_KEY, ver); } catch (e) {}
+
+      if (global.App && App.toast) {
+        App.toast('Скачиваю обновление ' + ver, 'success');
+      }
+
+      downloadAndInstall(url, ver).catch(function () {
+        // не смогли автоматически — покажем кнопку в «Безопасности»
+        if (global.App && App.toast) {
+          App.toast('Обновление ' + ver + ' — откройте «Безопасность»',
+                    'error');
+        }
+      });
+
+      return res;
+    }).catch(function () { return null; });
+  }
+
+  /* запуск фоновой проверки */
+  function startAuto() {
+    if (!isApp()) return;
+
+    // первая проверка через 10 секунд после старта
+    setTimeout(function () { autoCheck(); }, 10000);
+
+    // далее каждые 6 часов
+    setInterval(function () { autoCheck(); }, CHECK_MS);
+
+    // при возврате в приложение
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) autoCheck();
     });
   }
 
@@ -222,6 +311,8 @@
     check: check,
     cardHtml: cardHtml,
     bind: bind,
-    autoCheck: autoCheck
+    autoCheck: autoCheck,
+    startAuto: startAuto,
+    downloadAndInstall: downloadAndInstall
   };
 })(window);
